@@ -23,7 +23,7 @@ should never have to notice they are.
 ## Development
 
 ```
-git clone https://github.com/<you>/piravel
+git clone https://github.com/Laozofficial/piravel
 cd piravel
 pip install -e ".[dev]"
 pytest

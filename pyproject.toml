@@ -33,7 +33,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 piravel = "piravel.console:main"
 
 [project.urls]
-Homepage = "https://github.com/piravel/piravel"
+Homepage = "https://github.com/Laozofficial/piravel"
 
 [tool.hatch.build.targets.wheel]
 packages = ["piravel"]
