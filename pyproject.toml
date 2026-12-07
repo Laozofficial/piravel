@@ -24,13 +24,13 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = []
+dependencies = ["piravel-console>=0.0.1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 
-[project.scripts]
-piravel = "piravel.console:main"
+[project.entry-points."piravel.commands"]
+about = "piravel.console.commands.about:AboutCommand"
 
 [project.urls]
 Homepage = "https://github.com/Laozofficial/piravel"

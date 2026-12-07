@@ -5,6 +5,7 @@ file never needs more than `from piravel import ...`.
 """
 
 from piravel import ctx
+from piravel.console import Command
 from piravel.foundation.controller import Controller
 from piravel.foundation.context import Context, context
 from piravel.support.decorators import private, protected, public
@@ -13,6 +14,7 @@ from piravel.support.helpers import throw
 __version__ = "0.0.1"
 
 __all__ = [
+    "Command",
     "Context",
     "Controller",
     "context",

@@ -57,6 +57,20 @@ cd blog
 piravel serve
 ```
 
+## Repositories
+
+Piravel is split the way Laravel is, one repository per layer. The framework depends on
+the libraries; none of them depends on the framework.
+
+| Repository | What it owns |
+|---|---|
+| [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, templates, and its own commands |
+| [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
+| piravel-orm (planned) | the Eloquent layer, query builder, schema builder, migrations |
+| piravel-blade (planned) | the template compiler |
+
+Packages add commands by declaring them in the `piravel.commands` entry point group.
+
 ## Contributing
 
 Piravel is MIT licensed, the same license Laravel uses. See

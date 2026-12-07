@@ -1,5 +1,5 @@
-from piravel import Context, context, ctx, public, throw
-from piravel.console.application import main
+from piravel import Command, Context, context, ctx, public, throw
+from piravel.console.commands.about import AboutCommand
 
 
 def test_context_is_available_outside_a_request():
@@ -39,6 +39,17 @@ def test_throw_raises():
         raise AssertionError("throw() did not raise")
 
 
-def test_console_version(capsys):
-    assert main(["--version"]) == 0
-    assert "Piravel 0.0.1" in capsys.readouterr().out
+def test_command_is_the_console_packages_command():
+    import piravel_console
+
+    assert Command is piravel_console.Command
+
+
+def test_about_command_runs(capsys):
+    import io
+
+    from piravel_console.output import Output
+
+    out = io.StringIO()
+    assert AboutCommand(None, Output(out, color=False)).run([]) == 0
+    assert "piravel-console" in out.getvalue()
