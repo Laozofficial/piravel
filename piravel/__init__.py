@@ -35,7 +35,7 @@ from piravel.support.config import config
 from piravel.support.decorators import private, protected, public
 from piravel.support.env import env
 from piravel.support.helpers import throw
-from piravel.view import view
+from piravel.view import Blade, View, view
 
 __version__ = "0.0.1"
 
@@ -45,6 +45,7 @@ __all__ = [
     "Attribute",
     "BelongsTo",
     "BelongsToMany",
+    "Blade",
     "Blueprint",
     "Collection",
     "Command",
@@ -64,6 +65,7 @@ __all__ = [
     "Seeder",
     "ServiceProvider",
     "SoftDeletes",
+    "View",
     "config",
     "context",
     "ctx",

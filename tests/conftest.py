@@ -52,6 +52,7 @@ def console():
     from piravel.console.commands.make.model import MakeModelCommand
     from piravel.console.commands.make.simple import (
         MakeCommandCommand,
+        MakeComponentCommand,
         MakeMiddlewareCommand,
         MakePolicyCommand,
         MakeRequestCommand,
@@ -69,6 +70,7 @@ def console():
         MigrateStatusCommand,
     )
     from piravel.console.commands.route_list import RouteListCommand
+    from piravel.console.commands.view import ViewCacheCommand, ViewClearCommand
 
     stdout, stderr = io.StringIO(), io.StringIO()
     app = ConsoleApplication("Test", "0", Output(stdout, stderr, color=False))
@@ -76,5 +78,6 @@ def console():
     app.add(MakeControllerCommand, MakeMigrationCommand, MakeModelCommand, MakeRequestCommand,
             MakeResourceCommand, MakePolicyCommand, MakeMiddlewareCommand, MakeCommandCommand,
             MakeViewCommand, MakeSeederCommand, RouteListCommand, MigrateCommand, MigrateRollbackCommand,
-            MigrateResetCommand, MigrateRefreshCommand, MigrateFreshCommand, MigrateStatusCommand, DbSeedCommand)
+            MigrateResetCommand, MigrateRefreshCommand, MigrateFreshCommand, MigrateStatusCommand, DbSeedCommand,
+            MakeComponentCommand, ViewClearCommand, ViewCacheCommand)
     return app, stdout, stderr

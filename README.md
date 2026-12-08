@@ -69,7 +69,7 @@ pip install piravel[mysql]      # or piravel[mariadb], piravel[pgsql], piravel[a
 Until the first PyPI release, install the three packages from GitHub:
 
 ```
-pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel"
+pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade" "git+https://github.com/Laozofficial/piravel"
 ```
 
 ## What works today
@@ -88,7 +88,10 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
 - Responses: return a dict for JSON, a string for HTML, `response().json()`, `redirect().route()`.
 - Generators: `make:model`, `make:controller` (`--api`, `--resource`, `--model`), `make:migration`,
   `make:request`, `make:resource`, `make:policy`, `make:middleware`, `make:command`, `make:view`.
-- A deliberately tiny `view()` that substitutes `{{ $name }}` until piravel-blade lands.
+- Blade, from [piravel-blade](https://github.com/Laozofficial/piravel-blade): `@extends`,
+  `@section`, `@include`, `@foreach` with `$loop`, `<x-component>` tags with slots and
+  `@props`, `@push`/`@stack`, custom `Blade.directive()`; errors name the view and line;
+  `make:component`, `view:clear`, `view:cache`.
 - The database layer, from [SnakeORM](https://github.com/Laozofficial/snakeorm): `Model` with
   fillable, casts, scopes, accessors, soft deletes and events; `HasOne`, `HasMany`, `BelongsTo`,
   `BelongsToMany` with eager loading; `DB`, `Schema`, declarative migrations; route model
@@ -96,7 +99,7 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
   `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`, `migrate:status`,
   `db:seed`, `make:seeder`.
 
-Not yet: validation rules, auth, sessions, factories, Blade directives.
+Not yet: validation rules, auth, sessions, factories.
 
 ## Project layout
 
@@ -119,7 +122,7 @@ the libraries; none of them depends on the framework.
 | [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, templates, and its own commands |
 | [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
 | [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM: the Eloquent layer, query builder, schema builder, migrations |
-| piravel-blade (planned) | the template compiler |
+| [piravel-blade](https://github.com/Laozofficial/piravel-blade) | the Blade compiler and renderer |
 
 Packages add commands by declaring them in the `piravel.commands` entry point group.
 

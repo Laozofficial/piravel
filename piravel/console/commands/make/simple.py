@@ -107,3 +107,27 @@ class MakeSeederCommand(GeneratorCommand):
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "seeder.stub", {}) else 1
+
+
+class MakeComponentCommand(GeneratorCommand):
+    signature = (
+        "make:component {name : The component name, like alert or forms.input}"
+        " {--force : Overwrite if it exists}"
+    )
+    description = "Create a new Blade component view"
+    type = "Component"
+
+    def handle(this) -> int:
+        name = this.argument("name").strip().replace("/", ".").removeprefix("components.")
+        relativePath = name.replace(".", "/") + ".blade.html"
+        path = this.root() / "resources" / "views" / "components" / relativePath
+        if path.exists() and not this.option("force"):
+            this.error(f"Component already exists: resources/views/components/{relativePath}")
+            return 1
+        path.parent.mkdir(parents=True, exist_ok=True)
+        className = name.replace(".", "-")
+        path.write_text(this.render("component.stub", {"path": name.replace(".", "/"), "tag": name, "className": className}),
+                        encoding="utf-8", newline="\n")
+        this.info(f"Component [resources/views/components/{relativePath}] created successfully.")
+        this.comment(f"Use it as <x-{name}>...</x-{name}>")
+        return 0

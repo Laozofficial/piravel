@@ -1,57 +1,105 @@
-"""`view('posts.index', {'posts': posts})`.
+"""`view('posts.index', {'posts': posts})`, rendered by Blade.
 
-Until piravel-blade lands this is a deliberately tiny renderer: it loads
-resources/views/<name>.blade.html and substitutes `{{ $name }}` and
-`{{ $name.attr }}` with HTML-escaped values. Directives come with the compiler.
+Templates live in resources/views as <name>.blade.html and are compiled to Python by
+piravel-blade (https://github.com/Laozofficial/piravel-blade), Piravel's illuminate/view.
+Compiled templates are cached in storage/framework/views when that folder exists.
+
+    from piravel import Blade
+    Blade.directive('money', lambda expression: f"__e(f'NGN {{{expression}:,.2f}}')")
 """
 
 from __future__ import annotations
 
-import html
-import re
 from pathlib import Path
 from typing import Any
 
+from starlette.responses import HTMLResponse
+
+from piravel_blade import Blade as BladeFactory
+from piravel_blade import View as BladeView
+
 from piravel.support.config import config
 
-_ESCAPED_VARIABLE = re.compile(r"\{\{\s*\$([A-Za-z_][\w.]*)\s*\}\}")
-_RAW_VARIABLE = re.compile(r"\{!!\s*\$([A-Za-z_][\w.]*)\s*!!\}")
+Blade = BladeFactory()
+Blade.environment = lambda: str(config("app.env", "production"))
+Blade.errors = lambda: _errorsFromContext()
+Blade.csrfToken = lambda: _tokenFromContext()
+Blade.authCheck = lambda *guard: _userFromContext() is not None
 
-_viewPaths: list[Path] = []
 
-
-def setViewPaths(paths: list[Path]) -> None:
-    _viewPaths[:] = paths
+def setViewPaths(paths: list[Path], cachePath: Path | None = None) -> None:
+    Blade.paths = [Path(path) for path in paths]
+    Blade.cachePath = cachePath if cachePath and cachePath.parent.exists() else None
+    # Forget what was compiled for the previous paths; the files on disk stay until view:clear
+    Blade._compiled.clear()
+    Blade._strings.clear()
 
 
 def viewPath(name: str) -> Path:
-    relativePath = name.replace(".", "/")
-    for base in _viewPaths:
-        for extension in (".blade.html", ".html"):
-            candidate = base / f"{relativePath}{extension}"
-            if candidate.is_file():
-                return candidate
-    searched = ", ".join(str(path) for path in _viewPaths) or "(no view paths registered)"
-    raise FileNotFoundError(
-        f"View [{name}] not found. Looked for {relativePath}.blade.html in: {searched}.\n"
-        f"Create resources/views/{relativePath}.blade.html or check the name passed to view()."
-    )
+    return Blade.find(name)
 
 
-def view(name: str, data: dict[str, Any] | None = None) -> str:
-    data = {"appName": config("app.name"), **(data or {})}
-    source = viewPath(name).read_text(encoding="utf-8")
-    source = _RAW_VARIABLE.sub(lambda match: str(_lookup(data, match.group(1))), source)
-    return _ESCAPED_VARIABLE.sub(lambda match: html.escape(str(_lookup(data, match.group(1)))), source)
+def viewExists(name: str) -> bool:
+    return Blade.exists(name)
 
 
-def _lookup(data: dict[str, Any], dotted: str) -> Any:
-    node: Any = data
-    for part in dotted.split("."):
-        if isinstance(node, dict):
-            node = node.get(part, "")
-        else:
-            node = getattr(node, part, "")
-        if callable(node):
-            node = node()
-    return node
+class View:
+    """What view() returns: renders on demand, answers as an HTML response, chains with_()."""
+
+    def __init__(this, inner: BladeView) -> None:
+        this.inner = inner
+        this.name = inner.name
+
+    def with_(this, key: str | dict[str, Any], value: Any = None) -> "View":
+        this.inner.with_(key, value)
+        return this
+
+    def render(this) -> str:
+        return this.inner.render()
+
+    def toResponse(this, status: int = 200, headers: dict[str, str] | None = None) -> HTMLResponse:
+        return HTMLResponse(this.render(), status_code=status, headers=headers)
+
+    def __str__(this) -> str:
+        return this.render()
+
+    def __html__(this) -> str:
+        return this.render()
+
+    def __contains__(this, text: str) -> bool:
+        return text in this.render()
+
+
+def view(name: str, data: dict[str, Any] | None = None) -> View:
+    merged = {"appName": config("app.name"), **(data or {})}
+    return View(Blade.make(name, merged))
+
+
+def _context():
+    from piravel.foundation.context import context
+
+    try:
+        return context()
+    except LookupError:
+        return None
+
+
+def _errorsFromContext() -> dict[str, list[str]]:
+    current = _context()
+    errors = current.get("errors") if current is not None else None
+    if not errors:
+        return {}
+    if hasattr(errors, "toDict"):
+        errors = errors.toDict()
+    return {field: (messages if isinstance(messages, list) else [str(messages)]) for field, messages in dict(errors).items()}
+
+
+def _tokenFromContext() -> str:
+    current = _context()
+    token = current.get("csrfToken") if current is not None else None
+    return str(token or "")
+
+
+def _userFromContext() -> Any:
+    current = _context()
+    return current.get("user") if current is not None else None

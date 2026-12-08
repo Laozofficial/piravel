@@ -24,7 +24,7 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["piravel-console>=0.0.1", "snakeorm>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30"]
+dependencies = ["piravel-console>=0.0.1", "snakeorm>=0.0.1", "piravel-blade>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30"]
 
 [project.optional-dependencies]
 # `piravel new` asks which database you use and installs the matching extra.
@@ -47,6 +47,9 @@ migrate = "piravel.console.commands.migrate:MigrateCommand"
 "migrate:status" = "piravel.console.commands.migrate:MigrateStatusCommand"
 "db:seed" = "piravel.console.commands.db_seed:DbSeedCommand"
 "make:seeder" = "piravel.console.commands.make.simple:MakeSeederCommand"
+"make:component" = "piravel.console.commands.make.simple:MakeComponentCommand"
+"view:clear" = "piravel.console.commands.view:ViewClearCommand"
+"view:cache" = "piravel.console.commands.view:ViewCacheCommand"
 "make:controller" = "piravel.console.commands.make.controller:MakeControllerCommand"
 "make:model" = "piravel.console.commands.make.model:MakeModelCommand"
 "make:migration" = "piravel.console.commands.make.migration:MakeMigrationCommand"

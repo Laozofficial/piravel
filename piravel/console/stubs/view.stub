@@ -1,9 +1,11 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-  <title>{{ $appName }}</title>
+  <meta charset="utf-8">
+  <title>{{ title }} | {{ $appName }}</title>
 </head>
 <body>
   <h1>{{ title }}</h1>
+  {{-- Build on a layout instead: @extends('layouts.app') and @section('content') ... @endsection --}}
 </body>
 </html>

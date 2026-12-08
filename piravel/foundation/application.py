@@ -78,7 +78,7 @@ class Application:
             sys.path.insert(0, str(this.basePath))
         this._forgetOtherProjects()
         this._configureDatabase()
-        setViewPaths([this.resourcePath("views")])
+        setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
         Route.router.reset()
         this.providers = this._loadProviders()
         for provider in this.providers:
