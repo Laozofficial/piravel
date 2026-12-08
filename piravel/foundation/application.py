@@ -10,6 +10,7 @@ middleware name, exactly as Laravel's RouteServiceProvider does.
 
 from __future__ import annotations
 
+import importlib
 import inspect
 import os
 import runpy
@@ -22,12 +23,14 @@ from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from starlette.routing import Mount
 from starlette.routing import Route as StarletteRoute
+from starlette.staticfiles import StaticFiles
 
 from piravel.foundation.context import Context
 from piravel.http.request import Request
 from piravel.routing.route import Route, RouteDefinition
-from piravel.support.config import config, loadDefaults
+from piravel.support.config import config, loadDefaults, loadFromFolder
 from piravel.support.env import loadEnv
 from piravel.view import setViewPaths
 
@@ -53,19 +56,60 @@ class Application:
     def resourcePath(this, *parts: str) -> Path:
         return this.path("resources", *parts)
 
+    def configPath(this, *parts: str) -> Path:
+        return this.path("config", *parts)
+
+    def publicPath(this, *parts: str) -> Path:
+        return this.path("public", *parts)
+
+    def storagePath(this, *parts: str) -> Path:
+        return this.path("storage", *parts)
+
 
     def boot(this) -> "Application":
         if this.booted:
             return this
         loadEnv(this.path(".env"))
         loadDefaults()
+        loadFromFolder(this.configPath())
         if str(this.basePath) not in sys.path:
             sys.path.insert(0, str(this.basePath))
+        this._forgetOtherProjects()
         setViewPaths([this.resourcePath("views")])
         Route.router.reset()
+        this.providers = this._loadProviders()
+        for provider in this.providers:
+            provider.register()
         this._loadRoutes()
+        for provider in this.providers:
+            provider.boot()
         this.booted = True
         return this
+
+    def _forgetOtherProjects(this) -> None:
+        """Drop cached project packages (app, config, ...) that were imported from another folder,
+        so two applications can boot in one process, as the test runner does."""
+        projectPackages = ("app", "bootstrap", "config", "database", "routes", "public", "tests")
+        for moduleName, module in list(sys.modules.items()):
+            topLevel = moduleName.split(".", 1)[0]
+            if topLevel not in projectPackages:
+                continue
+            moduleFile = getattr(module, "__file__", None)
+            if moduleFile and this.basePath in Path(moduleFile).resolve().parents:
+                continue
+            del sys.modules[moduleName]
+        importlib.invalidate_caches()
+
+    def _loadProviders(this) -> list:
+        """bootstrap/providers.py lists dotted class paths, in load order."""
+        listing = this.path("bootstrap", "providers.py")
+        if not listing.is_file():
+            return []
+        namespace = runpy.run_path(str(listing), run_name="bootstrap.providers")
+        providers = []
+        for dotted in namespace.get("providers", []):
+            providers.append(_importProvider(dotted)(this))
+        return providers
 
     def _loadRoutes(this) -> None:
         web = this.routesPath("web.py")
@@ -83,6 +127,9 @@ class Application:
             StarletteRoute(route.uri, this._endpoint(route), methods=route.methods, name=route.routeName)
             for route in Route.router.routes
         ]
+        # Files in public/ are served as they are, the way a web server would in front of Laravel.
+        if this.publicPath().is_dir():
+            routes.append(Mount("/", StaticFiles(directory=str(this.publicPath()), check_dir=False), name="public"))
         if Route.router.fallbackAction is not None:
             fallback = RouteDefinition(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], "/{path:path}",
                                        Route.router.fallbackAction)
@@ -121,6 +168,25 @@ class Application:
         if "application/json" in incoming.headers.get("accept", ""):
             return JSONResponse({"message": "Server Error"}, status_code=500)
         return HTMLResponse("<h1>500 Server Error</h1>", status_code=500)
+
+
+def _importProvider(dotted: str) -> type:
+    """'app.Providers.AppServiceProvider' names a class the Laravel way. In Python that is the
+    class AppServiceProvider inside the module app/Providers/AppServiceProvider.py, or a class
+    re-exported from the app.Providers package. Both are accepted."""
+    className = dotted.rsplit(".", 1)[-1]
+    try:
+        module = importlib.import_module(dotted)
+        providerClass = getattr(module, className, None)
+    except ModuleNotFoundError:
+        packagePath = dotted.rsplit(".", 1)[0]
+        module = importlib.import_module(packagePath)
+        providerClass = getattr(module, className, None)
+    if providerClass is None:
+        raise ImportError(
+            f"bootstrap/providers.py names {dotted}, but no class {className} was found there. "
+            f"Expected app/{dotted.split('.', 1)[-1].replace('.', '/')}.py to define class {className}.")
+    return providerClass
 
 
 def _resolveAction(action: Any) -> tuple[Any, Any]:

@@ -25,16 +25,21 @@ class GeneratorCommand(Command):
             raise
 
     def qualifyClass(this, name: str) -> str:
-        name = name.strip().replace("/", "\\").split("\\")[-1]
-        name = re.sub(r"\.py$", "", name)
-        if this.suffix and not name.endswith(this.suffix):
-            name += this.suffix
-        if not re.match(r"^[A-Za-z_]\w*$", name):
-            this.fail(f"\"{name}\" is not a valid class name.")
-        return name
+        """'Api/PostController' means the class PostController inside an Api subfolder, as in Laravel."""
+        parts = [part for part in re.split(r"[/\\]", name.strip()) if part]
+        if not parts:
+            this.fail("A class name is required.")
+        className = re.sub(r"\.py$", "", parts[-1])
+        if this.suffix and not className.endswith(this.suffix):
+            className += this.suffix
+        for part in parts[:-1] + [className]:
+            if not re.match(r"^[A-Za-z_]\w*$", part):
+                this.fail(f"\"{part}\" is not a valid class or folder name.")
+        this.subfolders = tuple(parts[:-1])
+        return className
 
     def destination(this, className: str) -> Path:
-        return this.root().joinpath(*this.folder) / f"{className}.py"
+        return this.root().joinpath(*this.folder, *getattr(this, "subfolders", ())) / f"{className}.py"
 
     def render(this, stub: str, replacements: dict[str, str]) -> str:
         source = (STUBS / stub).read_text(encoding="utf-8")

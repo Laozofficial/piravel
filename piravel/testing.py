@@ -1,0 +1,137 @@
+"""Feature and unit test support, modelled on Laravel's TestCase.
+
+    class ExampleTest(TestCase):
+        def test_home(this):
+            this.get('/').assertStatus(200).assertSee('Welcome')
+"""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+from typing import Any
+
+from starlette.testclient import TestClient
+
+from piravel.foundation.application import Application
+from piravel.support.project import basePath
+
+
+class TestResponse:
+    def __init__(this, response: Any) -> None:
+        this.response = response
+        this.status = response.status_code
+        this.text = response.text
+
+    def json(this, key: str | None = None) -> Any:
+        data = this.response.json()
+        return data if key is None else data.get(key)
+
+    def assertStatus(this, status: int) -> "TestResponse":
+        assert this.status == status, f"Expected status {status} but received {this.status}.\n{this.text[:500]}"
+        return this
+
+    def assertOk(this) -> "TestResponse":
+        return this.assertStatus(200)
+
+    def assertCreated(this) -> "TestResponse":
+        return this.assertStatus(201)
+
+    def assertNoContent(this) -> "TestResponse":
+        return this.assertStatus(204)
+
+    def assertNotFound(this) -> "TestResponse":
+        return this.assertStatus(404)
+
+    def assertForbidden(this) -> "TestResponse":
+        return this.assertStatus(403)
+
+    def assertUnauthorized(this) -> "TestResponse":
+        return this.assertStatus(401)
+
+    def assertRedirect(this, location: str | None = None) -> "TestResponse":
+        assert this.status in (301, 302, 303, 307, 308), f"Expected a redirect but received {this.status}."
+        if location is not None:
+            actual = this.response.headers.get("location")
+            assert actual == location, f"Expected redirect to {location} but it went to {actual}."
+        return this
+
+    def assertSee(this, text: str) -> "TestResponse":
+        assert text in this.text, f"Could not find [{text}] in the response."
+        return this
+
+    def assertDontSee(this, text: str) -> "TestResponse":
+        assert text not in this.text, f"Found [{text}] in the response but it should not be there."
+        return this
+
+    def assertJson(this, expected: dict) -> "TestResponse":
+        data = this.response.json()
+        for key, value in expected.items():
+            assert data.get(key) == value, f"Expected JSON key [{key}] to be {value!r}, got {data.get(key)!r}."
+        return this
+
+    def assertJsonPath(this, path: str, value: Any) -> "TestResponse":
+        current = this.response.json()
+        for part in path.split("."):
+            current = current[int(part)] if isinstance(current, list) else current[part]
+        assert current == value, f"Expected [{path}] to be {value!r}, got {current!r}."
+        return this
+
+    def assertHeader(this, name: str, value: str | None = None) -> "TestResponse":
+        assert name.lower() in this.response.headers, f"Header [{name}] is missing."
+        if value is not None:
+            assert this.response.headers[name] == value
+        return this
+
+
+class TestCase(unittest.TestCase):
+    """Boots the application once per test and gives Laravel's HTTP helpers."""
+
+    baseUrl: str = "http://testserver"
+
+    def setUp(this) -> None:
+        super().setUp()
+        this.app = Application(basePath(Path.cwd()))
+        this.client = TestClient(this.app.asgi(), raise_server_exceptions=False)
+        this._headers: dict[str, str] = {}
+
+    def withHeaders(this, headers: dict[str, str]) -> "TestCase":
+        this._headers.update(headers)
+        return this
+
+    def withToken(this, token: str) -> "TestCase":
+        return this.withHeaders({"Authorization": f"Bearer {token}"})
+
+    def get(this, uri: str, headers: dict | None = None) -> TestResponse:
+        return TestResponse(this.client.get(uri, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+
+    def post(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
+        return TestResponse(this.client.post(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+
+    def put(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
+        return TestResponse(this.client.put(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+
+    def patch(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
+        return TestResponse(this.client.patch(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+
+    def delete(this, uri: str, headers: dict | None = None) -> TestResponse:
+        return TestResponse(this.client.delete(uri, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+
+    def _json(this, method: str, uri: str, data: dict | None, headers: dict | None) -> TestResponse:
+        merged = {"Accept": "application/json", **this._headers, **(headers or {})}
+        return TestResponse(this.client.request(method, uri, json=data, headers=merged, follow_redirects=False))
+
+    def getJson(this, uri: str, headers: dict | None = None) -> TestResponse:
+        return this._json("GET", uri, None, headers)
+
+    def postJson(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
+        return this._json("POST", uri, data, headers)
+
+    def putJson(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
+        return this._json("PUT", uri, data, headers)
+
+    def patchJson(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
+        return this._json("PATCH", uri, data, headers)
+
+    def deleteJson(this, uri: str, headers: dict | None = None) -> TestResponse:
+        return this._json("DELETE", uri, None, headers)

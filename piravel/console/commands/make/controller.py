@@ -12,7 +12,7 @@ class MakeControllerCommand(GeneratorCommand):
     )
     description = "Create a new controller class"
     type = "Controller"
-    folder = ("app", "controllers")
+    folder = ("app", "Http", "Controllers")
     suffix = "Controller"
 
     def handle(this) -> int:

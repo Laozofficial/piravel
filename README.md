@@ -77,6 +77,17 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
 
 Not yet: the ORM, migrations runner, validation rules, auth, sessions, Blade directives.
 
+## Project layout
+
+`piravel new` produces Laravel's folder structure file for file, with `.py` where Laravel
+has `.php`: `app/Http/Controllers`, `app/Http/Middleware`, `app/Http/Requests`,
+`app/Http/Resources`, `app/Models`, `app/Policies`, `app/Providers`, `app/Console/Commands`,
+`bootstrap/app.py` and `bootstrap/providers.py`, `config/*.py` (each defines a dict named
+`config`), `database/{migrations,seeders,factories}`, `public/index.py` (the HTTP entry point),
+`resources/{views,css,js}`, `routes/{web,api,console}.py`, `storage/{app,framework,logs}`,
+`tests/{Feature,Unit}`. Every class is re-exported from its folder, so
+`from app.Models import Post` works without import bookkeeping.
+
 ## Repositories
 
 Piravel is split the way Laravel is, one repository per layer. The framework depends on

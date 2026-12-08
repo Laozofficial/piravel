@@ -6,10 +6,23 @@ import pytest
 from piravel_console import Application as ConsoleApplication
 from piravel_console.output import Output
 
+BASE_CONTROLLER = "from piravel import Controller as BaseController\n\n\nclass Controller(BaseController):\n    pass\n"
+APP_CONFIG = (
+    "from piravel import env\n\n"
+    "config = {'name': env('APP_NAME', 'Piravel'), 'debug': env('APP_DEBUG', False), 'greeting': 'hello'}\n"
+)
+
 SKELETON = {
     "app/__init__.py": "",
-    "app/controllers/__init__.py": "",
-    "app/models/__init__.py": "",
+    "app/Http/__init__.py": "",
+    "app/Http/Controllers/__init__.py": "",
+    "app/Http/Controllers/Controller.py": BASE_CONTROLLER,
+    "app/Models/__init__.py": "",
+    "app/Providers/__init__.py": "",
+    "bootstrap/__init__.py": "",
+    "config/__init__.py": "",
+    "config/app.py": APP_CONFIG,
+    "public/robots.txt": "User-agent: *\n",
     "routes/__init__.py": "",
     "routes/web.py": "",
     "routes/api.py": "",

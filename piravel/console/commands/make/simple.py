@@ -7,7 +7,7 @@ class MakeRequestCommand(GeneratorCommand):
     signature = "make:request {name : The name of the form request} {--force : Overwrite if it exists}"
     description = "Create a new form request class"
     type = "Request"
-    folder = ("app", "requests")
+    folder = ("app", "Http", "Requests")
     suffix = "Request"
 
     def handle(this) -> int:
@@ -18,7 +18,7 @@ class MakeResourceCommand(GeneratorCommand):
     signature = "make:resource {name : The name of the API resource} {--force : Overwrite if it exists}"
     description = "Create a new API resource"
     type = "Resource"
-    folder = ("app", "resources")
+    folder = ("app", "Http", "Resources")
     suffix = "Resource"
 
     def handle(this) -> int:
@@ -33,7 +33,7 @@ class MakePolicyCommand(GeneratorCommand):
     )
     description = "Create a new policy class"
     type = "Policy"
-    folder = ("app", "policies")
+    folder = ("app", "Policies")
     suffix = "Policy"
 
     def handle(this) -> int:
@@ -52,7 +52,7 @@ class MakeMiddlewareCommand(GeneratorCommand):
     signature = "make:middleware {name : The name of the middleware} {--force : Overwrite if it exists}"
     description = "Create a new middleware class"
     type = "Middleware"
-    folder = ("app", "middleware")
+    folder = ("app", "Http", "Middleware")
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "middleware.stub", {}) else 1
@@ -66,7 +66,7 @@ class MakeCommandCommand(GeneratorCommand):
     )
     description = "Create a new console command"
     type = "Console command"
-    folder = ("app", "console", "commands")
+    folder = ("app", "Console", "Commands")
     suffix = "Command"
 
     def handle(this) -> int:
@@ -75,7 +75,7 @@ class MakeCommandCommand(GeneratorCommand):
         path = this.writeClass(className, "command.stub", {"command": command})
         if path:
             this.comment("Register it in pyproject.toml under [project.entry-points.\"piravel.commands\"]:")
-            this.line(f"  {command} = \"app.console.commands.{className}:{className}\"")
+            this.line(f"  {command} = \"app.Console.Commands.{className}:{className}\"")
         return 0 if path else 1
 
 

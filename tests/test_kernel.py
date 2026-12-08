@@ -40,8 +40,9 @@ Route.get('/who', lambda request: {'bearer': request.bearerToken(), 'json': requ
 
 
 def test_controller_actions_and_resource_routes(project):
-    (project / "app/controllers/PostController.py").write_text("""
-from piravel import Controller, ctx, response
+    write(project, "app/Http/Controllers/PostController.py", """
+from piravel import ctx, response
+from app.Http.Controllers.Controller import Controller
 
 class PostController(Controller):
     def index(this, request: ctx.Request):
@@ -52,10 +53,10 @@ class PostController(Controller):
 
     def destroy(this, post):
         return response().noContent()
-""", encoding="utf-8")
+""")
     write(project, "routes/api.py", """
 from piravel import Route
-from app.controllers.PostController import PostController
+from app.Http.Controllers.PostController import PostController
 
 Route.apiResource('posts', PostController).only(['index', 'show', 'destroy'])
 """)
@@ -94,3 +95,28 @@ Route.get('/boom', boom)
     failed = http.get("/boom")
     assert failed.status_code == 500
     assert "kaboom" in failed.text
+
+
+def test_config_folder_providers_and_public_files(project):
+    write(project, "app/Providers/AppServiceProvider.py", """
+from piravel import ServiceProvider, Route
+
+class AppServiceProvider(ServiceProvider):
+    def register(this):
+        this.app.registered = True
+
+    def boot(this):
+        Route.get('/from-provider', lambda: 'booted')
+""")
+    write(project, "bootstrap/providers.py", "providers = ['app.Providers.AppServiceProvider']\n")
+    write(project, "routes/web.py", """
+from piravel import Route, config
+
+Route.get('/greet', lambda: config('app.greeting'))
+""")
+    application = Application(project)
+    http = TestClient(application.asgi())
+    assert application.registered is True
+    assert http.get("/greet").text == "hello"
+    assert http.get("/from-provider").text == "booted"
+    assert http.get("/robots.txt").text.startswith("User-agent")

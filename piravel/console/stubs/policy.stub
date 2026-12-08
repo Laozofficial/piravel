@@ -1,5 +1,5 @@
 from piravel import Policy, public
-from app.models import User{{ modelImport }}
+from app.Models import User{{ modelImport }}
 
 
 class {{ class }}(Policy):

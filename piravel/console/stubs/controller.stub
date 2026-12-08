@@ -1,4 +1,5 @@
-from piravel import Controller, ctx, public, view
+from piravel import ctx, public, view
+from app.Http.Controllers.Controller import Controller
 
 
 class {{ class }}(Controller):

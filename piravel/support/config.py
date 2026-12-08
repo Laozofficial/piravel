@@ -1,7 +1,17 @@
-"""`config('app.name')`: dotted access into the application's configuration."""
+"""`config('app.name')`: dotted access into the application's configuration.
+
+Values come from the project's config/ folder: each config/<file>.py defines a
+dict named `config`, reachable as config('<file>.<key>'), exactly like Laravel's
+config/<file>.php returning an array. Sensible defaults cover a project with no
+config folder at all.
+"""
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
+import sys
+from pathlib import Path
 from typing import Any
 
 from piravel.support.env import env
@@ -17,8 +27,29 @@ def loadDefaults() -> None:
             "env": env("APP_ENV", "production"),
             "debug": bool(env("APP_DEBUG", False)),
             "url": env("APP_URL", "http://localhost:8000"),
+            "timezone": "UTC",
+            "locale": "en",
         },
     })
+
+
+def loadFromFolder(folder: Path) -> None:
+    """Merge every config/<name>.py into the store under <name>."""
+    if not folder.is_dir():
+        return
+    for file in sorted(folder.glob("*.py")):
+        if file.name.startswith("_"):
+            continue
+        spec = importlib.util.spec_from_file_location(f"piravel_project_config.{file.stem}", file)
+        if spec is None or spec.loader is None:
+            continue
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        values = getattr(module, "config", None)
+        if not isinstance(values, dict):
+            raise TypeError(
+                f"{file} must define a dict named `config`, like Laravel's config files return an array.")
+        _store[file.stem] = {**_store.get(file.stem, {}), **values}
 
 
 def config(key: str | None = None, default: Any = None) -> Any:
@@ -32,3 +63,14 @@ def config(key: str | None = None, default: Any = None) -> Any:
             return default
         current = current[part]
     return current
+
+
+def setConfig(key: str, value: Any) -> None:
+    """config(['app.debug' => true]) in Laravel; here config.set('app.debug', True)."""
+    if not _store:
+        loadDefaults()
+    parts = key.split(".")
+    current = _store
+    for part in parts[:-1]:
+        current = current.setdefault(part, {})
+    current[parts[-1]] = value
