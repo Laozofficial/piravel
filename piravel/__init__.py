@@ -4,7 +4,24 @@ Everything a project needs is importable from this one module, so a generated
 file never needs more than `from piravel import ...`.
 """
 
+from piravel_auth import (
+    Authenticatable,
+    AuthenticationException,
+    AuthorizationException,
+    Gate,
+    HasApiTokens,
+    HasPassportTokens,
+    Hash,
+    MustVerifyEmail,
+    Passport,
+    Password,
+    Policy,
+    Sanctum,
+    Socialite,
+)
+
 from piravel import ctx
+from piravel.auth import Auth
 from piravel.console import Command
 from piravel.console.artisan import Artisan
 from piravel.database import (
@@ -25,17 +42,35 @@ from piravel.database import (
     SoftDeletes,
 )
 from piravel.foundation.application import Application
-from piravel.foundation.provider import ServiceProvider
 from piravel.foundation.context import Context, context
 from piravel.foundation.controller import Controller
+from piravel.foundation.provider import ServiceProvider
+from piravel.http.exceptions import HttpException, abort, abortIf, abortUnless
+from piravel.http.middleware import Middleware
 from piravel.http.request import Request
 from piravel.http.response import Response, redirect, response
 from piravel.routing import Route
+from piravel.session import Session
 from piravel.support.config import config
 from piravel.support.decorators import private, protected, public
 from piravel.support.env import env
-from piravel.support.helpers import throw
+from piravel.support.helpers import (
+    auth,
+    back,
+    bcrypt,
+    cookie,
+    csrf_field,
+    csrf_token,
+    method_field,
+    old,
+    route,
+    session,
+    throw,
+    url,
+)
 from piravel.view import Blade, View, view
+
+import piravel.auth.passport_routes  # noqa: E402,F401  (adds Passport.routes())
 
 __version__ = "0.0.1"
 
@@ -43,6 +78,10 @@ __all__ = [
     "Application",
     "Artisan",
     "Attribute",
+    "Auth",
+    "Authenticatable",
+    "AuthenticationException",
+    "AuthorizationException",
     "BelongsTo",
     "BelongsToMany",
     "Blade",
@@ -52,29 +91,56 @@ __all__ = [
     "Context",
     "Controller",
     "DB",
+    "Gate",
+    "HasApiTokens",
     "HasMany",
     "HasOne",
+    "HasPassportTokens",
+    "Hash",
+    "HttpException",
+    "Middleware",
     "Migration",
     "Model",
     "ModelNotFound",
+    "MustVerifyEmail",
+    "Passport",
+    "Password",
+    "Policy",
     "Request",
     "Response",
     "Route",
+    "Sanctum",
     "Schema",
     "Scope",
     "Seeder",
     "ServiceProvider",
+    "Session",
+    "Socialite",
     "SoftDeletes",
     "View",
+    "abort",
+    "abortIf",
+    "abortUnless",
+    "auth",
+    "back",
+    "bcrypt",
     "config",
     "context",
+    "cookie",
+    "csrf_field",
+    "csrf_token",
     "ctx",
     "env",
+    "method_field",
+    "old",
     "private",
     "protected",
     "public",
     "redirect",
     "response",
+    "route",
+    "session",
     "throw",
+    "url",
     "view",
 ]

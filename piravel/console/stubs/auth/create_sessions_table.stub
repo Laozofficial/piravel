@@ -1,0 +1,15 @@
+from piravel import Migration, Schema
+
+
+class {{ class }}(Migration):
+    def up(this):
+        with Schema.create('sessions') as table:
+            table.string('id').primary()
+            table.unsignedBigInteger('user_id').nullable().index()
+            table.string('ip_address', 45).nullable()
+            table.text('user_agent').nullable()
+            table.longText('payload')
+            table.integer('last_activity').index()
+
+    def down(this):
+        Schema.dropIfExists('sessions')

@@ -18,6 +18,6 @@ jobs:
           python-version: ${{ matrix.python }}
       # The sibling packages come from their repositories until every release is on PyPI.
       - run: |
-          pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade"
+          pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade" "git+https://github.com/Laozofficial/piravel-auth"
           pip install -e ".[dev]"
       - run: pytest -q

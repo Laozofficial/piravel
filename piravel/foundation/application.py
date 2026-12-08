@@ -3,12 +3,15 @@
     app = Application(basePath)
     asgi = app.asgi()        # hand this to uvicorn
 
-Route files are ordinary Python executed once at boot. routes/web.py registers
-as-is; routes/api.py is wrapped in a group with the /api prefix and the `api`
-middleware name, exactly as Laravel's RouteServiceProvider does.
+Route files are ordinary Python executed once at boot. routes/web.py gets the `web`
+middleware group (sessions, CSRF); routes/api.py is prefixed /api and gets the `api` group,
+exactly as Laravel's RouteServiceProvider does. Every request runs through the middleware
+pipeline: global middleware, the route's groups, the route's own middleware, the controller's.
 """
 
 from __future__ import annotations
+
+import contextvars
 
 import importlib
 import inspect
@@ -30,18 +33,33 @@ from starlette.staticfiles import StaticFiles
 from snakeorm import DB, Model, ModelNotFound
 
 from piravel.foundation.context import Context
+from piravel.http.cookies import CookieJar
+from piravel.http.middleware import MiddlewareRegistry, Pipeline
 from piravel.http.request import Request
 from piravel.routing.route import Route, RouteDefinition
 from piravel.support.config import config, loadDefaults, loadFromFolder
 from piravel.support.env import loadEnv
 from piravel.view import setViewPaths
 
+_current: "Application | None" = None
+
 
 class Application:
     def __init__(this, basePath: str | os.PathLike) -> None:
+        global _current
         this.basePath = Path(basePath).resolve()
         this.booted = False
+        this.middleware = MiddlewareRegistry()
+        this.sessions: Any = None
+        this._pipelines: dict[int, Pipeline] = {}
+        this._registerDefaultMiddleware()
+        _current = this
 
+    @classmethod
+    def current(cls) -> "Application":
+        if _current is None:
+            raise RuntimeError("No application has been created yet.")
+        return _current
 
     def path(this, *parts: str) -> Path:
         return this.basePath.joinpath(*parts)
@@ -67,10 +85,13 @@ class Application:
     def storagePath(this, *parts: str) -> Path:
         return this.path("storage", *parts)
 
+    # Boot ------------------------------------------------------------------------------------------
 
     def boot(this) -> "Application":
+        global _current
         if this.booted:
             return this
+        _current = this
         loadEnv(this.path(".env"))
         loadDefaults()
         loadFromFolder(this.configPath())
@@ -79,7 +100,10 @@ class Application:
         this._forgetOtherProjects()
         this._configureDatabase()
         setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
+        this._configureSessions()
+        this._configureAuth()
         Route.router.reset()
+        this._pipelines = {}
         this.providers = this._loadProviders()
         for provider in this.providers:
             provider.register()
@@ -88,6 +112,15 @@ class Application:
             provider.boot()
         this.booted = True
         return this
+
+    def _registerDefaultMiddleware(this) -> None:
+        from piravel.auth.middleware import ALIASES
+        from piravel.http.core_middleware import StartSession, VerifyCsrfToken
+
+        this.middleware.group("web", [StartSession, VerifyCsrfToken])
+        this.middleware.group("api", [])
+        this.middleware.alias(ALIASES)
+        this.middleware.alias("csrf", VerifyCsrfToken)
 
     def _configureDatabase(this) -> None:
         """config/database.py in, DB.connection() out. A relative SQLite path is inside the project."""
@@ -105,6 +138,18 @@ class Application:
         DB.purge()
         DB.configure({**settings, "connections": connections})
 
+    def _configureSessions(this) -> None:
+        from piravel.session import SessionManager
+
+        settings = config("session")
+        this.sessions = SessionManager(settings if isinstance(settings, dict) else {}, str(config("app.name") or "piravel"),
+                                       this.basePath, str(config("app.key") or ""), lambda name=None: DB.connection(name))
+
+    def _configureAuth(this) -> None:
+        from piravel.auth import bootAuth
+
+        bootAuth(this)
+
     def _forgetOtherProjects(this) -> None:
         """Drop cached project packages (app, config, ...) that were imported from another folder,
         so two applications can boot in one process, as the test runner does."""
@@ -118,6 +163,7 @@ class Application:
                 continue
             del sys.modules[moduleName]
         importlib.invalidate_caches()
+        _controllerInstances.clear()
 
     def _loadProviders(this) -> list:
         """bootstrap/providers.py lists dotted class paths, in load order."""
@@ -134,11 +180,13 @@ class Application:
         web = this.routesPath("web.py")
         api = this.routesPath("api.py")
         if web.is_file():
-            runpy.run_path(str(web), run_name="routes.web")
+            with Route.middleware("web").group():
+                runpy.run_path(str(web), run_name="routes.web")
         if api.is_file():
             with Route.prefix("api").middleware("api").group():
                 runpy.run_path(str(api), run_name="routes.api")
 
+    # Serving -----------------------------------------------------------------------------------------
 
     def asgi(this) -> Starlette:
         this.boot()
@@ -151,7 +199,7 @@ class Application:
             routes.append(Mount("/", StaticFiles(directory=str(this.publicPath()), check_dir=False), name="public"))
         if Route.router.fallbackAction is not None:
             fallback = RouteDefinition(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], "/{path:path}",
-                                       Route.router.fallbackAction)
+                                       Route.router.fallbackAction, middlewares=["web"])
             routes.append(StarletteRoute(fallback.uri, this._endpoint(fallback), methods=fallback.methods))
         return Starlette(debug=bool(config("app.debug")), routes=routes,
                          exception_handlers={404: this._notFound, 405: this._notFound,
@@ -161,20 +209,68 @@ class Application:
         async def endpoint(incoming: StarletteRequest) -> Response:
             body = await incoming.body()
             request = Request(incoming.scope, body, incoming.path_params)
+            cookies = CookieJar(request, this._cookieDefaults())
             with Context(request) as requestContext:
                 requestContext.set("route", route)
+                requestContext.set("cookies", cookies)
+                this._bindAuth(request, cookies, requestContext)
                 try:
-                    result = await run_in_threadpool(this._invoke, route, request, requestContext)
+                    # The worker thread must see this request's Context, so it runs inside a copy of ours.
+                    result = await run_in_threadpool(contextvars.copy_context().run, this._handle, route, request)
+                    response = _toResponse(result)
                 except ModelNotFound as missing:
-                    return await this._notFound(incoming, missing)
-            return _toResponse(result)
+                    response = await this._notFound(incoming, missing)
+                except Exception as error:
+                    rendered = this._renderException(request, error)
+                    if rendered is None:
+                        raise
+                    response = rendered
+                cookies.applyTo(response)
+            return response
 
         return endpoint
 
-    def _invoke(this, route: RouteDefinition, request: Request, context: Context) -> Any:
+    def _cookieDefaults(this) -> dict[str, Any]:
+        sessions = this.sessions
+        if sessions is None:
+            return {}
+        return {"path": sessions.path, "domain": sessions.domain, "secure": sessions.secure, "sameSite": sessions.sameSite}
+
+    def _bindAuth(this, request: Request, cookies: CookieJar, requestContext: Context) -> None:
+        from piravel_auth.manager import RequestAuth, manager
+
+        requestContext.set("auth", RequestAuth(manager, request, None, cookies))
+
+    def _handle(this, route: RouteDefinition, request: Request) -> Any:
+        """Inside the thread pool: middleware, then the action."""
+        return this._pipeline(route).run(request)
+
+    def _pipeline(this, route: RouteDefinition) -> Pipeline:
+        key = id(route)
+        if key not in this._pipelines:
+            handler, controller = _resolveAction(route.action)
+            names = list(this.middleware.globalMiddleware) + list(route.middlewares)
+            names += list(getattr(controller, "middleware", []) or [])
+            resolved = this.middleware.resolve(names)
+            if route.excludedMiddlewares:
+                excluded = {item for item, _parameters in this.middleware.resolve(route.excludedMiddlewares)}
+                resolved = [(item, parameters) for item, parameters in resolved if item not in excluded]
+            # The action's result becomes a response before the middleware unwinds, as Laravel's router does,
+            # so a view still sees the session's flash data that StartSession ages away when it saves.
+            this._pipelines[key] = Pipeline(resolved, lambda request, route=route: _toResponse(this._invoke(route, request)))
+        return this._pipelines[key]
+
+    def _invoke(this, route: RouteDefinition, request: Request) -> Any:
+        from piravel.foundation.context import context
+
         handler, _controller = _resolveAction(route.action)
-        kwargs = _injectArguments(handler, request, context)
+        kwargs = _injectArguments(handler, request, context())
         return handler(**kwargs)
+
+    def _renderException(this, request: Request, error: Exception) -> Response | None:
+        from piravel.auth.errors import renderException
+
+        return renderException(request, error)
 
     async def _notFound(this, incoming: StarletteRequest, error: Exception) -> Response:
         status = getattr(error, "status_code", 404)
@@ -213,10 +309,22 @@ def _importProvider(dotted: str) -> type:
     return providerClass
 
 
+_controllerInstances: dict[Any, Any] = {}
+
+
 def _resolveAction(action: Any) -> tuple[Any, Any]:
+    if isinstance(action, str) and "@" in action:
+        # 'app.Http.Controllers.Auth.LoginController@login', Laravel's string form
+        dotted, method = action.rsplit("@", 1)
+        action = [_importProvider(dotted), method]
     if isinstance(action, (list, tuple)) and len(action) == 2:
         controller, method = action
-        instance = controller() if isinstance(controller, type) else controller
+        if isinstance(controller, type):
+            instance = _controllerInstances.get(controller)
+            if instance is None:
+                instance = _controllerInstances[controller] = controller()
+        else:
+            instance = controller
         handler = getattr(instance, method, None)
         if handler is None:
             raise AttributeError(
@@ -225,7 +333,7 @@ def _resolveAction(action: Any) -> tuple[Any, Any]:
         return handler, instance
     if callable(action):
         return action, None
-    raise TypeError(f"Route action must be a callable or [Controller, 'method'], got {action!r}.")
+    raise TypeError(f"Route action must be a callable, [Controller, 'method'] or 'module.Controller@method', got {action!r}.")
 
 
 def _injectArguments(handler: Any, request: Request, context: Context) -> dict[str, Any]:
@@ -247,6 +355,11 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
         elif name in request.routeParams and isinstance(annotation, type) and issubclass(annotation, Model):
             # Route model binding: `def show(this, post: Post)` for /posts/{post} loads the Post or 404s
             kwargs[name] = _bindModel(annotation, name, request.routeParams[name])
+            bound = context.get("boundModels")
+            if bound is None:
+                bound = {}
+                context.set("boundModels", bound)
+            bound[name] = kwargs[name]
         elif name in request.routeParams:
             kwargs[name] = request.routeParams[name]
         elif isinstance(annotation, type) and issubclass(annotation, ctx._Injectable) and annotation.resolvable():

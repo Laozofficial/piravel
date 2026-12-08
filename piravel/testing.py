@@ -91,6 +91,9 @@ class TestCase(unittest.TestCase):
 
     def setUp(this) -> None:
         super().setUp()
+        import os
+
+        os.environ.setdefault("APP_ENV", "testing")
         this.app = Application(basePath(Path.cwd()))
         this.client = TestClient(this.app.asgi(), raise_server_exceptions=False)
         this._headers: dict[str, str] = {}
@@ -101,6 +104,29 @@ class TestCase(unittest.TestCase):
 
     def withToken(this, token: str) -> "TestCase":
         return this.withHeaders({"Authorization": f"Bearer {token}"})
+
+    def actingAs(this, user: Any, guard: str | None = None) -> "TestCase":
+        """Log a user in for the requests that follow, through the session cookie."""
+        from piravel_auth.manager import manager
+
+        store = this.app.sessions.store()
+        from piravel.session import Session
+
+        session = Session(store).start()
+        scope = manager.forRequest(None, session, None)
+        scope.guard(guard).login(user)
+        session.save()
+        this.client.cookies.set(this.app.sessions.cookieName, this.app.sessions.cookieValue(session))
+        return this
+
+    def withSession(this, data: dict) -> "TestCase":
+        from piravel.session import Session
+
+        session = Session(this.app.sessions.store()).start()
+        session.put(data)
+        session.save()
+        this.client.cookies.set(this.app.sessions.cookieName, this.app.sessions.cookieValue(session))
+        return this
 
     def get(this, uri: str, headers: dict | None = None) -> TestResponse:
         return TestResponse(this.client.get(uri, headers={**this._headers, **(headers or {})}, follow_redirects=False))

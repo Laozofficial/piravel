@@ -1,0 +1,14 @@
+@extends('layouts.guest')
+
+@section('title', 'Home')
+
+@section('content')
+  <h1>You are logged in</h1>
+  @auth
+    <p>Welcome, {{ auth().user().name }}.</p>
+  @endauth
+  <form method="post" action="/logout">
+    @csrf
+    <button type="submit">Log out</button>
+  </form>
+@endsection

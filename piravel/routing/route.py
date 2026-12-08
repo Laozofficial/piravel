@@ -38,6 +38,7 @@ class RouteDefinition:
     middlewares: list[str] = field(default_factory=list)
     routeName: str | None = None
     namePrefix: str = ""
+    excludedMiddlewares: list[str] = field(default_factory=list)
 
     def name(this, name: str) -> "RouteDefinition":
         this.routeName = this.namePrefix + name
@@ -48,7 +49,9 @@ class RouteDefinition:
         return this
 
     def withoutMiddleware(this, *names: str) -> "RouteDefinition":
+        """Skip middleware a group would otherwise add, like Laravel: `.withoutMiddleware('csrf')`."""
         this.middlewares = [existing for existing in this.middlewares if existing not in names]
+        this.excludedMiddlewares.extend(names)
         return this
 
 

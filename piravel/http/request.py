@@ -25,6 +25,9 @@ class Request:
                        parse_qs(scope.get("query_string", b"").decode("utf-8"), keep_blank_values=True).items()}
         this._body: dict[str, Any] | None = None
         this.attributes: dict[str, Any] = {}
+        from piravel.http.cookies import parseCookieHeader
+
+        this.cookies: dict[str, str] = parseCookieHeader(this.headers.get("cookie"))
 
 
     def isMethod(this, method: str) -> bool:
@@ -144,8 +147,54 @@ class Request:
         qs = this.scope.get("query_string", b"").decode()
         return this.path + (f"?{qs}" if qs else "")
 
-    def user(this) -> Any:
-        return this.attributes.get("user")
+    def cookie(this, name: str, default: Any = None) -> Any:
+        return this.cookies.get(name, default)
+
+    def hasCookie(this, name: str) -> bool:
+        return name in this.cookies
+
+    def session(this) -> Any:
+        """The session, started by the `web` middleware group."""
+        from piravel.foundation.context import context
+
+        session = context().get("session")
+        if session is None:
+            raise RuntimeError("This request has no session. Sessions run in the `web` middleware group; "
+                               "routes/api.py has none.")
+        return session
+
+    def hasSession(this) -> bool:
+        from piravel.foundation.context import context
+
+        return context().get("session") is not None
+
+    def user(this, guard: str | None = None) -> Any:
+        """The logged-in user, from the default guard or the one named."""
+        if "user" in this.attributes:
+            return this.attributes["user"]
+        from piravel.auth import currentAuth
+
+        return currentAuth().guard(guard).user()
+
+    def old(this, key: str | None = None, default: Any = None) -> Any:
+        return this.session().getOldInput(key, default) if this.hasSession() else default
+
+    def flash(this) -> None:
+        this.session().flashInput(this.all())
+
+    def flashOnly(this, *keys: str) -> None:
+        this.session().flashInput(this.only(*keys))
+
+    def flashExcept(this, *keys: str) -> None:
+        this.session().flashInput(this.exclude(*keys))
+
+    def userAgent(this) -> str | None:
+        return this.header("user-agent")
+
+    def route_(this) -> Any:
+        from piravel.foundation.context import context
+
+        return context().get("route")
 
     def validate(this, rules: dict[str, str]) -> dict[str, Any]:
         """Placeholder until the validation rule set lands: returns only the keys named in rules."""

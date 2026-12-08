@@ -74,3 +74,26 @@ def setConfig(key: str, value: Any) -> None:
     for part in parts[:-1]:
         current = current.setdefault(part, {})
     current[parts[-1]] = value
+
+
+class ConfigRepository:
+    """`config: ctx.Config` in an action: config.get('app.name'), config.set('app.debug', True)."""
+
+    def get(this, key: str, default: Any = None) -> Any:
+        return config(key, default)
+
+    def has(this, key: str) -> bool:
+        return config(key, _MISSING) is not _MISSING
+
+    def set(this, key: str, value: Any) -> None:
+        parts = key.split(".")
+        current = _store
+        for part in parts[:-1]:
+            current = current.setdefault(part, {})
+        current[parts[-1]] = value
+
+    def all(this) -> dict[str, Any]:
+        return config()
+
+
+_MISSING = object()

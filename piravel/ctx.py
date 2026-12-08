@@ -50,21 +50,79 @@ class _Injectable:
         raise NotImplementedError(f"ctx.{cls.__name__} is not implemented yet.")
 
 
-class Response(_Injectable): ...
-class Auth(_Injectable): ...
-class Gate(_Injectable): ...
-class Session(_Injectable): ...
-class Cookies(_Injectable): ...
+class Response(_Injectable):
+    @classmethod
+    def resolve(cls, context: Context):
+        from piravel.http.response import ResponseFactory
+
+        return ResponseFactory()
+
+
+class Auth(_Injectable):
+    """The request's auth: `auth.user()`, `auth.attempt(...)`, `auth.guard('api')`."""
+
+    @classmethod
+    def resolve(cls, context: Context):
+        from piravel.auth import currentAuth
+
+        return currentAuth()
+
+
+class Gate(_Injectable):
+    @classmethod
+    def resolve(cls, context: Context):
+        from piravel_auth.manager import manager
+
+        return manager.gate
+
+
+class Session(_Injectable):
+    @classmethod
+    def resolve(cls, context: Context):
+        session = context.get("session")
+        if session is None:
+            raise RuntimeError("No session on this request. Sessions run in the `web` middleware group; "
+                               "routes/api.py has none.")
+        return session
+
+
+class Cookies(_Injectable):
+    @classmethod
+    def resolve(cls, context: Context):
+        from piravel.http.cookies import CookieJar
+
+        jar = context.get("cookies")
+        if jar is None:
+            jar = CookieJar(context.request)
+            context.set("cookies", jar)
+        return jar
+
+
 class Params(_Injectable): ...
 class Files(_Injectable): ...
 class View(_Injectable): ...
-class Redirect(_Injectable): ...
+
+
+class Redirect(_Injectable):
+    @classmethod
+    def resolve(cls, context: Context):
+        from piravel.http.response import Redirector
+
+        return Redirector()
+
+
 class Validator(_Injectable): ...
 class Url(_Injectable): ...
 class Db(_Injectable): ...
 class Cache(_Injectable): ...
 class Log(_Injectable): ...
-class Config(_Injectable): ...
+class Config(_Injectable):
+    @classmethod
+    def resolve(cls, context: Context):
+        from piravel.support.config import ConfigRepository
+
+        return ConfigRepository()
+
 class Events(_Injectable): ...
 class Queue(_Injectable): ...
 class Mail(_Injectable): ...

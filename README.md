@@ -66,10 +66,10 @@ install, the driver comes from an extra:
 pip install piravel[mysql]      # or piravel[mariadb], piravel[pgsql], piravel[all]
 ```
 
-Until the first PyPI release, install the three packages from GitHub:
+Until the first PyPI release, install the packages from GitHub:
 
 ```
-pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade" "git+https://github.com/Laozofficial/piravel"
+pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade" "git+https://github.com/Laozofficial/piravel-auth" "git+https://github.com/Laozofficial/piravel"
 ```
 
 ## What works today
@@ -99,7 +99,21 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
   `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`, `migrate:status`,
   `db:seed`, `make:seeder`.
 
-Not yet: validation rules, auth, sessions, factories.
+- Sessions and cookies: file, cookie, database and array drivers, flash data, `old()`, CSRF
+  protection in the `web` group (`@csrf`, `X-CSRF-TOKEN`, 419 on a mismatch, skipped when
+  `APP_ENV=testing`), a middleware pipeline with groups and aliases, `abort()`.
+- Authentication, from [piravel-auth](https://github.com/Laozofficial/piravel-auth): `Auth.attempt`,
+  `Auth.user`, remember-me, `Hash`, `Gate` and policies, password resets, the `auth`, `guest`,
+  `verified`, `can`, `ability` and `scope` middleware; guard drivers for sessions, API tokens
+  (Sanctum: `createToken`, abilities), JWT (HS and RS, blacklists, JWKS), an OAuth2 server
+  (Passport: authorization code with PKCE, client credentials, password and refresh grants,
+  scopes, `Passport.routes()`), social login (Socialite: GitHub, Google, Facebook, GitLab,
+  Discord, Microsoft, LinkedIn, X, Bitbucket, Slack, Apple, any OpenID Connect issuer), and
+  hosted identity providers (WorkOS, Auth0, Clerk, Firebase, Supabase, Okta, Keycloak,
+  Cognito). `make:auth` scaffolds login, registration and password reset with views;
+  `install:api`, `passport:install`, `passport:client`, `key:generate`, `session:table`.
+
+Not yet: validation rules, factories, mail, queues.
 
 ## Project layout
 
@@ -123,6 +137,7 @@ the libraries; none of them depends on the framework.
 | [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
 | [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM: the Eloquent layer, query builder, schema builder, migrations |
 | [piravel-blade](https://github.com/Laozofficial/piravel-blade) | the Blade compiler and renderer |
+| [piravel-auth](https://github.com/Laozofficial/piravel-auth) | every way an app logs people in: sessions, tokens, JWT, OAuth2, social login, hosted providers |
 
 Packages add commands by declaring them in the `piravel.commands` entry point group.
 

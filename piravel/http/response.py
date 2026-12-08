@@ -49,13 +49,64 @@ class Redirector:
         this._status = status
         return this
 
-    def back(this, fallback: str = "/") -> "Redirector":
-        this._url = fallback
+    def back(this, fallback: str = "/", status: int = 302) -> "Redirector":
+        """Where the visitor came from: the session's previous URL, then the Referer, then fallback."""
+        from piravel.foundation.context import context
+
+        current = context()
+        session = current.get("session")
+        previous = session.previousUrl() if session is not None else None
+        referer = current.request.header("referer") if current.request is not None else None
+        this._url = previous or referer or fallback
+        this._status = status
         return this
 
-    def with_(this, key: str, value: Any) -> "Redirector":
-        """Flash data placeholder until sessions land."""
+    def intended(this, default: str = "/", status: int = 302) -> "Redirector":
+        """Where the visitor wanted to go before the login page interrupted them."""
+        session = _session()
+        this._url = (session.pull("url.intended") if session is not None else None) or default
+        this._status = status
         return this
+
+    def home(this, status: int = 302) -> "Redirector":
+        return this.to("/home", status)
+
+    def with_(this, key: str | dict, value: Any = None) -> "Redirector":
+        """Flash data for the next request: redirect('/').with_('status', 'Saved!')."""
+        session = _session()
+        if session is not None:
+            items = key if isinstance(key, dict) else {key: value}
+            for name, item in items.items():
+                session.flash(name, item)
+        return this
+
+    def withInput(this, values: dict | None = None) -> "Redirector":
+        from piravel.foundation.context import context
+
+        session = _session()
+        request = context().request
+        if session is not None and (values is not None or request is not None):
+            session.flashInput(values if values is not None else request.all())
+        return this
+
+    def withErrors(this, errors: Any, bag: str = "default") -> "Redirector":
+        session = _session()
+        if session is not None:
+            current = dict(session.get("errors") or {})
+            current.update(_errorsToDict(errors))
+            session.flash("errors", current)
+        return this
+
+    def withCookie(this, name: str, value: str, minutes: int | None = None) -> "Redirector":
+        from piravel.foundation.context import context
+
+        jar = context().get("cookies")
+        if jar is not None:
+            jar.queue(name, value, minutes)
+        return this
+
+    def getTargetUrl(this) -> str:
+        return this._url or "/"
 
     def toResponse(this) -> Response:
         return _Redirect(this._url or "/", status_code=this._status)
@@ -71,6 +122,26 @@ def response(content: Any = None, status: int = 200, headers: dict | None = None
 
 def redirect(url: str | None = None, status: int = 302) -> Redirector:
     return Redirector(url, status)
+
+
+def _session() -> Any:
+    from piravel.foundation.context import context
+
+    return context().get("session")
+
+
+def _errorsToDict(errors: Any) -> dict[str, list[str]]:
+    if hasattr(errors, "toDict"):
+        errors = errors.toDict()
+    if isinstance(errors, str):
+        return {"message": [errors]}
+    if isinstance(errors, dict):
+        return {key: (value if isinstance(value, list) else [str(value)]) for key, value in errors.items()}
+    return {"message": [str(item) for item in errors]}
+
+
+def back(fallback: str = "/", status: int = 302) -> Redirector:
+    return Redirector().back(fallback, status)
 
 
 def _firstParam(uri: str) -> str | None:

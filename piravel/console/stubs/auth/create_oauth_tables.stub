@@ -1,0 +1,12 @@
+from piravel import Migration, Passport, Schema
+
+
+class {{ class }}(Migration):
+    def up(this):
+        for tableName, blueprint in Passport.blueprints().items():
+            with Schema.create(tableName) as table:
+                blueprint(table)
+
+    def down(this):
+        for tableName in reversed(list(Passport.blueprints())):
+            Schema.dropIfExists(tableName)

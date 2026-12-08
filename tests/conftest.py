@@ -9,7 +9,8 @@ from piravel_console.output import Output
 BASE_CONTROLLER = "from piravel import Controller as BaseController\n\n\nclass Controller(BaseController):\n    pass\n"
 APP_CONFIG = (
     "from piravel import env\n\n"
-    "config = {'name': env('APP_NAME', 'Piravel'), 'debug': env('APP_DEBUG', False), 'greeting': 'hello'}\n"
+    "config = {'name': env('APP_NAME', 'Piravel'), 'env': env('APP_ENV', 'production'), 'key': env('APP_KEY'), "
+    "'url': env('APP_URL', 'http://localhost'), 'debug': env('APP_DEBUG', False), 'greeting': 'hello'}\n"
 )
 
 SKELETON = {
@@ -26,7 +27,7 @@ SKELETON = {
     "routes/__init__.py": "",
     "routes/web.py": "",
     "routes/api.py": "",
-    ".env": "APP_NAME=Testbed\nAPP_DEBUG=true\n",
+    ".env": "APP_NAME=Testbed\nAPP_ENV=testing\nAPP_DEBUG=true\nAPP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTEyMzQ=\n",
     "resources/views/welcome.blade.html": "<h1>{{ $appName }}</h1><p>{{ $message }}</p>",
 }
 
@@ -41,6 +42,8 @@ def project(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("PIRAVEL_BASE_PATH", str(tmp_path))
     monkeypatch.delenv("APP_NAME", raising=False)
     monkeypatch.delenv("APP_DEBUG", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("APP_KEY", raising=False)
     return tmp_path
 
 
@@ -71,6 +74,15 @@ def console():
     )
     from piravel.console.commands.route_list import RouteListCommand
     from piravel.console.commands.view import ViewCacheCommand, ViewClearCommand
+    from piravel.console.commands.auth import (
+        AuthClearResetsCommand,
+        InstallApiCommand,
+        KeyGenerateCommand,
+        MakeAuthCommand,
+        PassportClientCommand,
+        PassportInstallCommand,
+        SessionTableCommand,
+    )
 
     stdout, stderr = io.StringIO(), io.StringIO()
     app = ConsoleApplication("Test", "0", Output(stdout, stderr, color=False))
@@ -79,5 +91,7 @@ def console():
             MakeResourceCommand, MakePolicyCommand, MakeMiddlewareCommand, MakeCommandCommand,
             MakeViewCommand, MakeSeederCommand, RouteListCommand, MigrateCommand, MigrateRollbackCommand,
             MigrateResetCommand, MigrateRefreshCommand, MigrateFreshCommand, MigrateStatusCommand, DbSeedCommand,
-            MakeComponentCommand, ViewClearCommand, ViewCacheCommand)
+            MakeComponentCommand, ViewClearCommand, ViewCacheCommand, KeyGenerateCommand, MakeAuthCommand,
+            InstallApiCommand, PassportInstallCommand, PassportClientCommand, AuthClearResetsCommand,
+            SessionTableCommand)
     return app, stdout, stderr

@@ -27,6 +27,18 @@ Blade.csrfToken = lambda: _tokenFromContext()
 Blade.authCheck = lambda *guard: _userFromContext() is not None
 
 
+def _shareHelpers() -> None:
+    """Templates call the same helpers controllers do: session('status'), old('email'), auth().user(), route('home')."""
+    from piravel.support import helpers
+
+    Blade.share({name: getattr(helpers, name) for name in (
+        "session", "auth", "old", "csrf_token", "csrf_field", "method_field", "route", "url")})
+    Blade.share("config", config)
+
+
+_shareHelpers()
+
+
 def setViewPaths(paths: list[Path], cachePath: Path | None = None) -> None:
     Blade.paths = [Path(path) for path in paths]
     Blade.cachePath = cachePath if cachePath and cachePath.parent.exists() else None
@@ -85,8 +97,14 @@ def _context():
 
 
 def _errorsFromContext() -> dict[str, list[str]]:
+    """$errors in a view: validation errors flashed to the session by redirect().withErrors()."""
     current = _context()
-    errors = current.get("errors") if current is not None else None
+    if current is None:
+        return {}
+    errors = current.get("errors")
+    if not errors:
+        session = current.get("session")
+        errors = session.get("errors") if session is not None else None
     if not errors:
         return {}
     if hasattr(errors, "toDict"):
@@ -95,11 +113,26 @@ def _errorsFromContext() -> dict[str, list[str]]:
 
 
 def _tokenFromContext() -> str:
+    """@csrf: the session's token."""
     current = _context()
-    token = current.get("csrfToken") if current is not None else None
-    return str(token or "")
+    if current is None:
+        return ""
+    session = current.get("session")
+    if session is not None:
+        return str(session.token())
+    return str(current.get("csrfToken") or "")
 
 
 def _userFromContext() -> Any:
+    """@auth / @guest: the logged-in user of the default guard."""
     current = _context()
-    return current.get("user") if current is not None else None
+    if current is None:
+        return None
+    if current.has("user"):
+        return current.get("user")
+    from piravel.auth import currentAuth
+
+    try:
+        return currentAuth().user()
+    except Exception:
+        return None

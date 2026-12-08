@@ -1,0 +1,166 @@
+"""The auth middleware, under Laravel's aliases.
+
+    auth            somebody must be logged in (auth:api, auth:web,api try guards in order)
+    auth.basic      HTTP Basic against the users table
+    guest           nobody may be logged in (redirects to home)
+    verified        the user's email must be verified
+    can             can:update,post runs Gate.authorize('update', post)
+    abilities       abilities:orders:read,orders:write    the token needs every ability
+    ability         ability:orders:read,orders:write      the token needs one of them
+    scopes / scope  the same two for Passport scopes
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from piravel_auth import AuthenticationException, AuthorizationException
+
+from piravel.auth import currentAuth
+from piravel.foundation.context import context
+from piravel.http.middleware import Middleware
+from piravel.http.response import redirect
+
+HOME = "/home"
+
+
+class Authenticate(Middleware):
+    def handle(this, request: Any, next: Callable[[Any], Any], *guards: str) -> Any:
+        this.authenticate(request, list(guards))
+        return next(request)
+
+    def authenticate(this, request: Any, guards: list[str]) -> None:
+        auth = currentAuth()
+        if not guards:
+            guards = [None]
+        for guardName in guards:
+            if auth.guard(guardName).check():
+                auth.shouldUse(guardName or auth.manager.getDefaultDriver())
+                return
+        this.unauthenticated(request, guards)
+
+    def unauthenticated(this, request: Any, guards: list[str]) -> None:
+        raise AuthenticationException("Unauthenticated.", [name or "web" for name in guards],
+                                      None if request.expectsJson() else this.redirectTo(request))
+
+    def redirectTo(this, request: Any) -> str | None:
+        from piravel.routing import Route
+
+        login = Route.router.byName("login")
+        return login.uri if login else "/login"
+
+
+class AuthenticateWithBasicAuth(Middleware):
+    def handle(this, request: Any, next: Callable[[Any], Any], guard: str | None = None, field: str = "email") -> Any:
+        currentAuth().guard(guard or None).basic(field)
+        return next(request)
+
+
+class RedirectIfAuthenticated(Middleware):
+    redirectTo = HOME
+
+    def handle(this, request: Any, next: Callable[[Any], Any], *guards: str) -> Any:
+        auth = currentAuth()
+        for guardName in (list(guards) or [None]):
+            if auth.guard(guardName or None).check():
+                return redirect(this.redirectTo)
+        return next(request)
+
+
+class EnsureEmailIsVerified(Middleware):
+    def handle(this, request: Any, next: Callable[[Any], Any], redirectToRoute: str | None = None) -> Any:
+        user = currentAuth().user()
+        verified = user is not None and (not hasattr(user, "hasVerifiedEmail") or user.hasVerifiedEmail())
+        if verified:
+            return next(request)
+        if request.expectsJson():
+            raise AuthorizationException("Your email address is not verified.", status=403)
+        from piravel.routing import Route
+
+        route = Route.router.byName(redirectToRoute or "verification.notice")
+        return redirect(route.uri if route else "/email/verify")
+
+
+class Authorize(Middleware):
+    """can:update,post   the second part names a route parameter (a bound model) or a class."""
+
+    def handle(this, request: Any, next: Callable[[Any], Any], ability: str, *models: str) -> Any:
+        arguments = [this.getModel(request, name) for name in models]
+        currentAuth().gate().authorize(ability, arguments)
+        return next(request)
+
+    def getModel(this, request: Any, name: str) -> Any:
+        bound = context().get("boundModels", {})
+        if name in bound:
+            return bound[name]
+        if name in request.routeParams:
+            return request.routeParams[name]
+        return _importClass(name)
+
+
+class CheckAbilities(Middleware):
+    """abilities:a,b   every ability; the token comes from Sanctum or Passport."""
+
+    needAll = True
+
+    def handle(this, request: Any, next: Callable[[Any], Any], *abilities: str) -> Any:
+        user = currentAuth().user()
+        if user is None:
+            raise AuthenticationException()
+        token = _tokenOf(user)
+        if token is None:
+            raise AuthorizationException("This action needs an API token.")
+        wanted = list(abilities)
+        if this.needAll:
+            missing = [ability for ability in wanted if not token.can(ability)]
+            if missing:
+                raise AuthorizationException(f"The token is missing the ability {missing[0]}.")
+        elif wanted and not any(token.can(ability) for ability in wanted):
+            raise AuthorizationException("The token has none of the required abilities.")
+        return next(request)
+
+
+class CheckForAnyAbility(CheckAbilities):
+    needAll = False
+
+
+def _tokenOf(user: Any) -> Any:
+    for name in ("currentAccessToken", "token"):
+        getter = getattr(user, name, None)
+        if callable(getter):
+            try:
+                token = getter()
+            except TypeError:
+                continue
+            if token is not None and hasattr(token, "can"):
+                return token
+    return None
+
+
+def _importClass(path: str) -> Any:
+    import importlib
+
+    if "." not in path:
+        for prefix in ("app.Models",):
+            try:
+                module = importlib.import_module(f"{prefix}.{path}")
+                return getattr(module, path)
+            except (ModuleNotFoundError, AttributeError):
+                continue
+        return path
+    modulePath, className = path.rsplit(".", 1)
+    module = importlib.import_module(modulePath)
+    return getattr(module, className)
+
+
+ALIASES = {
+    "auth": Authenticate,
+    "auth.basic": AuthenticateWithBasicAuth,
+    "guest": RedirectIfAuthenticated,
+    "verified": EnsureEmailIsVerified,
+    "can": Authorize,
+    "abilities": CheckAbilities,
+    "ability": CheckForAnyAbility,
+    "scopes": CheckAbilities,
+    "scope": CheckForAnyAbility,
+}
