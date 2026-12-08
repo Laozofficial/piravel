@@ -27,6 +27,8 @@ from starlette.routing import Mount
 from starlette.routing import Route as StarletteRoute
 from starlette.staticfiles import StaticFiles
 
+from snakeorm import DB, Model, ModelNotFound
+
 from piravel.foundation.context import Context
 from piravel.http.request import Request
 from piravel.routing.route import Route, RouteDefinition
@@ -75,6 +77,7 @@ class Application:
         if str(this.basePath) not in sys.path:
             sys.path.insert(0, str(this.basePath))
         this._forgetOtherProjects()
+        this._configureDatabase()
         setViewPaths([this.resourcePath("views")])
         Route.router.reset()
         this.providers = this._loadProviders()
@@ -85,6 +88,22 @@ class Application:
             provider.boot()
         this.booted = True
         return this
+
+    def _configureDatabase(this) -> None:
+        """config/database.py in, DB.connection() out. A relative SQLite path is inside the project."""
+        settings = config("database")
+        if not isinstance(settings, dict) or not settings.get("connections"):
+            settings = {"default": "sqlite", "connections": {"sqlite": {"driver": "sqlite", "database": "database/database.sqlite"}}}
+        connections = {}
+        for name, options in settings["connections"].items():
+            options = dict(options)
+            if options.get("driver") == "sqlite":
+                database = str(options.get("database", "database/database.sqlite"))
+                if database != ":memory:" and not Path(database).is_absolute():
+                    options["database"] = str(this.path(database))
+            connections[name] = options
+        DB.purge()
+        DB.configure({**settings, "connections": connections})
 
     def _forgetOtherProjects(this) -> None:
         """Drop cached project packages (app, config, ...) that were imported from another folder,
@@ -144,7 +163,10 @@ class Application:
             request = Request(incoming.scope, body, incoming.path_params)
             with Context(request) as requestContext:
                 requestContext.set("route", route)
-                result = await run_in_threadpool(this._invoke, route, request, requestContext)
+                try:
+                    result = await run_in_threadpool(this._invoke, route, request, requestContext)
+                except ModelNotFound as missing:
+                    return await this._notFound(incoming, missing)
             return _toResponse(result)
 
         return endpoint
@@ -157,6 +179,8 @@ class Application:
     async def _notFound(this, incoming: StarletteRequest, error: Exception) -> Response:
         status = getattr(error, "status_code", 404)
         message = "Not Found" if status == 404 else "Method Not Allowed"
+        if isinstance(error, ModelNotFound) and config("app.debug"):
+            message = str(error)
         if "application/json" in incoming.headers.get("accept", ""):
             return JSONResponse({"message": message}, status_code=status)
         return HTMLResponse(f"<h1>{status} {message}</h1>", status_code=status)
@@ -220,6 +244,9 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
             kwargs[name] = request
         elif annotation is Context or annotation is ctx.Context or name in ("context", "c"):
             kwargs[name] = context
+        elif name in request.routeParams and isinstance(annotation, type) and issubclass(annotation, Model):
+            # Route model binding: `def show(this, post: Post)` for /posts/{post} loads the Post or 404s
+            kwargs[name] = _bindModel(annotation, name, request.routeParams[name])
         elif name in request.routeParams:
             kwargs[name] = request.routeParams[name]
         elif isinstance(annotation, type) and issubclass(annotation, ctx._Injectable) and annotation.resolvable():
@@ -231,6 +258,13 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
                 f"Cannot resolve parameter \"{name}\" for {getattr(handler, '__qualname__', handler)}. "
                 f"Type-hint it with a ctx type (request: ctx.Request) or match a route parameter.")
     return kwargs
+
+
+def _bindModel(modelClass: type, parameterName: str, value: Any) -> Any:
+    found = modelClass.resolveRouteBinding(value)
+    if found is None:
+        raise ModelNotFound(modelClass.__name__, [value])
+    return found
 
 
 def _toResponse(result: Any) -> Response:

@@ -195,10 +195,18 @@ person with no Python experience cannot complete it, nothing else matters yet.
 
 ## 14. Foundations under the hood
 
-Build on, never expose: Starlette for ASGI and HTTP primitives, SQLAlchemy Core for
-SQL dialects under the Eloquent layer, Click for the CLI. Original effort goes to the
-three things nobody has done well in Python: Eloquent with relationships and eager
-loading, a Blade compiler with components and slots, and the generator experience.
+Build on, never expose: Starlette for ASGI and HTTP primitives. The CLI
+(piravel-console) and the ORM (SnakeORM) are Piravel's own packages, in their own
+repositories, and the framework re-exports them so an app only ever imports `piravel`.
+
+SnakeORM talks to the DB-API drivers directly (sqlite3, PyMySQL, psycopg) through its own
+query and schema grammars, one per database, the way Eloquent sits on PDO. SQLAlchemy was
+considered and rejected: its own naming and semantics would leak through error messages
+and edge cases, and `toSql()` must show exactly the SQL that runs.
+
+Original effort goes to the three things nobody has done well in Python: Eloquent with
+relationships and eager loading, a Blade compiler with components and slots, and the
+generator experience.
 
 ## 15. Prior art and why it did not win
 

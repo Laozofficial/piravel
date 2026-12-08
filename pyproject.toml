@@ -24,7 +24,7 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["piravel-console>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30"]
+dependencies = ["piravel-console>=0.0.1", "snakeorm>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
@@ -33,6 +33,14 @@ dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
 about = "piravel.console.commands.about:AboutCommand"
 serve = "piravel.console.commands.serve:ServeCommand"
 "route:list" = "piravel.console.commands.route_list:RouteListCommand"
+migrate = "piravel.console.commands.migrate:MigrateCommand"
+"migrate:rollback" = "piravel.console.commands.migrate:MigrateRollbackCommand"
+"migrate:reset" = "piravel.console.commands.migrate:MigrateResetCommand"
+"migrate:refresh" = "piravel.console.commands.migrate:MigrateRefreshCommand"
+"migrate:fresh" = "piravel.console.commands.migrate:MigrateFreshCommand"
+"migrate:status" = "piravel.console.commands.migrate:MigrateStatusCommand"
+"db:seed" = "piravel.console.commands.db_seed:DbSeedCommand"
+"make:seeder" = "piravel.console.commands.make.simple:MakeSeederCommand"
 "make:controller" = "piravel.console.commands.make.controller:MakeControllerCommand"
 "make:model" = "piravel.console.commands.make.model:MakeModelCommand"
 "make:migration" = "piravel.console.commands.make.migration:MakeMigrationCommand"

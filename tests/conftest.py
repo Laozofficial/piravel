@@ -56,7 +56,17 @@ def console():
         MakePolicyCommand,
         MakeRequestCommand,
         MakeResourceCommand,
+        MakeSeederCommand,
         MakeViewCommand,
+    )
+    from piravel.console.commands.db_seed import DbSeedCommand
+    from piravel.console.commands.migrate import (
+        MigrateCommand,
+        MigrateFreshCommand,
+        MigrateRefreshCommand,
+        MigrateResetCommand,
+        MigrateRollbackCommand,
+        MigrateStatusCommand,
     )
     from piravel.console.commands.route_list import RouteListCommand
 
@@ -65,5 +75,6 @@ def console():
     app._discovered = True
     app.add(MakeControllerCommand, MakeMigrationCommand, MakeModelCommand, MakeRequestCommand,
             MakeResourceCommand, MakePolicyCommand, MakeMiddlewareCommand, MakeCommandCommand,
-            MakeViewCommand, RouteListCommand)
+            MakeViewCommand, MakeSeederCommand, RouteListCommand, MigrateCommand, MigrateRollbackCommand,
+            MigrateResetCommand, MigrateRefreshCommand, MigrateFreshCommand, MigrateStatusCommand, DbSeedCommand)
     return app, stdout, stderr

@@ -74,8 +74,14 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
 - Generators: `make:model`, `make:controller` (`--api`, `--resource`, `--model`), `make:migration`,
   `make:request`, `make:resource`, `make:policy`, `make:middleware`, `make:command`, `make:view`.
 - A deliberately tiny `view()` that substitutes `{{ $name }}` until piravel-blade lands.
+- The database layer, from [SnakeORM](https://github.com/Laozofficial/snakeorm): `Model` with
+  fillable, casts, scopes, accessors, soft deletes and events; `HasOne`, `HasMany`, `BelongsTo`,
+  `BelongsToMany` with eager loading; `DB`, `Schema`, declarative migrations; route model
+  binding (`def show(this, post: Post)` loads the Post or answers 404); `migrate`,
+  `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`, `migrate:status`,
+  `db:seed`, `make:seeder`.
 
-Not yet: the ORM, migrations runner, validation rules, auth, sessions, Blade directives.
+Not yet: validation rules, auth, sessions, factories, Blade directives.
 
 ## Project layout
 
@@ -97,7 +103,7 @@ the libraries; none of them depends on the framework.
 |---|---|
 | [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, templates, and its own commands |
 | [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
-| piravel-orm (planned) | the Eloquent layer, query builder, schema builder, migrations |
+| [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM: the Eloquent layer, query builder, schema builder, migrations |
 | piravel-blade (planned) | the template compiler |
 
 Packages add commands by declaring them in the `piravel.commands` entry point group.

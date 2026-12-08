@@ -23,3 +23,22 @@ def basePath(start: str | os.PathLike | None = None) -> Path:
         f"{here} is not inside a Piravel project (no app/ and routes/ folders found).\n"
         "Run `piravel new <name>` to create one, then `cd` into it."
     )
+
+
+def bootApplication(start: str | os.PathLike | None = None):
+    """The project's Application, booted: config loaded, database configured, routes registered.
+    Uses bootstrap/app.py when the project has one so commands and the server share one object."""
+    import importlib
+    import sys
+
+    from piravel.foundation.application import Application
+
+    root = basePath(start)
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    if (root / "bootstrap" / "app.py").is_file():
+        bootstrap = importlib.import_module("bootstrap.app")
+        application = getattr(bootstrap, "app", None)
+        if isinstance(application, Application):
+            return application.boot()
+    return Application(root).boot()

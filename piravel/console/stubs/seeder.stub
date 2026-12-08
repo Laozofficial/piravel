@@ -1,0 +1,8 @@
+from piravel import Seeder, public
+
+
+class {{ class }}(Seeder):
+    @public
+    def run(this):
+        """Run the database seeds."""
+        pass

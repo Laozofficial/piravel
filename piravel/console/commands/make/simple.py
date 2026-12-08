@@ -96,3 +96,14 @@ class MakeViewCommand(GeneratorCommand):
         path.write_text(this.render("view.stub", {"title": title}), encoding="utf-8", newline="\n")
         this.info(f"View [resources/views/{relativePath}] created successfully.")
         return 0
+
+
+class MakeSeederCommand(GeneratorCommand):
+    signature = "make:seeder {name : The name of the seeder} {--force : Overwrite if it exists}"
+    description = "Create a new seeder class"
+    type = "Seeder"
+    folder = ("database", "seeders")
+    suffix = "Seeder"
+
+    def handle(this) -> int:
+        return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "seeder.stub", {}) else 1
