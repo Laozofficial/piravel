@@ -83,7 +83,7 @@ class View:
 
 
 def view(name: str, data: dict[str, Any] | None = None) -> View:
-    merged = {"appName": config("app.name"), **(data or {})}
+    merged = {"appName": config("app.name"), "errors": _errorsFromContext(), **(data or {})}
     return View(Blade.make(name, merged))
 
 
@@ -96,20 +96,26 @@ def _context():
         return None
 
 
-def _errorsFromContext() -> dict[str, list[str]]:
-    """$errors in a view: validation errors flashed to the session by redirect().withErrors()."""
+def _errorsFromContext() -> Any:
+    """$errors in a view: a MessageBag of the errors flashed to the session by redirect().withErrors(),
+    so templates read $errors->any(), $errors->first('email') and @error('email') like Laravel's."""
+    from piravel_validation import MessageBag
+
     current = _context()
     if current is None:
-        return {}
+        return MessageBag()
     errors = current.get("errors")
     if not errors:
         session = current.get("session")
         errors = session.get("errors") if session is not None else None
     if not errors:
-        return {}
+        return MessageBag()
+    if isinstance(errors, MessageBag):
+        return errors
     if hasattr(errors, "toDict"):
         errors = errors.toDict()
-    return {field: (messages if isinstance(messages, list) else [str(messages)]) for field, messages in dict(errors).items()}
+    return MessageBag({field: (messages if isinstance(messages, list) else [str(messages)])
+                       for field, messages in dict(errors).items()})
 
 
 def _tokenFromContext() -> str:

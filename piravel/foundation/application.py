@@ -102,6 +102,7 @@ class Application:
         setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
         this._configureSessions()
         this._configureAuth()
+        this._configureValidation()
         Route.router.reset()
         this._pipelines = {}
         this.providers = this._loadProviders()
@@ -149,6 +150,11 @@ class Application:
         from piravel.auth import bootAuth
 
         bootAuth(this)
+
+    def _configureValidation(this) -> None:
+        from piravel.validation import bootValidation
+
+        bootValidation(this)
 
     def _forgetOtherProjects(this) -> None:
         """Drop cached project packages (app, config, ...) that were imported from another folder,
@@ -255,10 +261,22 @@ class Application:
             if route.excludedMiddlewares:
                 excluded = {item for item, _parameters in this.middleware.resolve(route.excludedMiddlewares)}
                 resolved = [(item, parameters) for item, parameters in resolved if item not in excluded]
-            # The action's result becomes a response before the middleware unwinds, as Laravel's router does,
-            # so a view still sees the session's flash data that StartSession ages away when it saves.
-            this._pipelines[key] = Pipeline(resolved, lambda request, route=route: _toResponse(this._invoke(route, request)))
+            this._pipelines[key] = Pipeline(resolved, lambda request, route=route: this._respond(route, request))
         return this._pipelines[key]
+
+    def _respond(this, route: RouteDefinition, request: Request) -> Any:
+        """The action's result becomes a response before the middleware unwinds, as Laravel's router does:
+        a view still sees the flash data StartSession ages away when it saves, and a validation or
+        authorization failure is already a redirect or a 422 when StartSession saves the errors it flashed."""
+        try:
+            return _toResponse(this._invoke(route, request))
+        except ModelNotFound:
+            raise
+        except Exception as error:
+            rendered = this._renderException(request, error)
+            if rendered is None:
+                raise
+            return rendered
 
     def _invoke(this, route: RouteDefinition, request: Request) -> Any:
         from piravel.foundation.context import context
@@ -348,7 +366,14 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
         if name == "this":
             continue
         annotation = param.annotation
-        if annotation is Request or annotation is ctx.Request or name == "request":
+        if isinstance(annotation, type) and annotation is not Request and issubclass(annotation, Request):
+            # A FormRequest: built from the request and validated before the action is entered
+            formRequest = annotation.createFrom(request) if hasattr(annotation, "createFrom") else annotation(
+                request.scope, request.body, request.routeParams)
+            if hasattr(formRequest, "validateResolved"):
+                formRequest.validateResolved()
+            kwargs[name] = formRequest
+        elif annotation is Request or annotation is ctx.Request or name == "request":
             kwargs[name] = request
         elif annotation is Context or annotation is ctx.Context or name in ("context", "c"):
             kwargs[name] = context

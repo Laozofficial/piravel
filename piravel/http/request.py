@@ -24,6 +24,7 @@ class Request:
         this._query = {name: values[-1] if len(values) == 1 else values for name, values in
                        parse_qs(scope.get("query_string", b"").decode("utf-8"), keep_blank_values=True).items()}
         this._body: dict[str, Any] | None = None
+        this._files: dict[str, Any] | None = None
         this.attributes: dict[str, Any] = {}
         from piravel.http.cookies import parseCookieHeader
 
@@ -65,10 +66,30 @@ class Request:
                 elif "application/x-www-form-urlencoded" in this.header("content-type", ""):
                     parsed = parse_qs(this.body.decode("utf-8"), keep_blank_values=True)
                     this._body = {name: values[-1] if len(values) == 1 else values for name, values in parsed.items()}
+                elif "multipart/form-data" in this.header("content-type", ""):
+                    from piravel.http.multipart import parseMultipart
+
+                    this._body, this._files = parseMultipart(this.body, this.header("content-type", ""))
         return this._body
 
+    def allFiles(this) -> dict[str, Any]:
+        this._parsedBody()
+        return dict(this._files or {})
+
+    def file(this, key: str, default: Any = None) -> Any:
+        """The upload under `key`: an UploadedFile, a list of them for `key[]`, or default."""
+        this._parsedBody()
+        return (this._files or {}).get(key, default)
+
+    def hasFile(this, key: str) -> bool:
+        upload = this.file(key)
+        if isinstance(upload, list):
+            return any(item.isValid() for item in upload)
+        return upload is not None and upload.isValid()
+
     def all(this) -> dict[str, Any]:
-        return {**this._query, **this._parsedBody()}
+        """Query, body and uploaded files together, the way Laravel's all() reads."""
+        return {**this._query, **this._parsedBody(), **(this._files or {})}
 
     def input(this, key: str | None = None, default: Any = None) -> Any:
         data = this.all()
@@ -196,7 +217,16 @@ class Request:
 
         return context().get("route")
 
-    def validate(this, rules: dict[str, str]) -> dict[str, Any]:
-        """Placeholder until the validation rule set lands: returns only the keys named in rules."""
-        data = this.all()
-        return {field: data.get(field) for field in rules}
+    def validate(this, rules: dict[str, Any], messages: dict[str, str] | None = None,
+                 attributes: dict[str, str] | None = None) -> dict[str, Any]:
+        """Validate the input against Laravel's rules. Returns only the validated fields; raises
+        ValidationException, which becomes 422 JSON or a redirect back with the errors."""
+        from piravel_validation import Validator
+
+        return Validator(this.all(), rules, messages, attributes).validate()
+
+    def validateWithBag(this, errorBag: str, rules: dict[str, Any], messages: dict[str, str] | None = None,
+                        attributes: dict[str, str] | None = None) -> dict[str, Any]:
+        from piravel_validation import Validator
+
+        return Validator(this.all(), rules, messages, attributes).validateWithBag(errorBag)

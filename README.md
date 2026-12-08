@@ -69,7 +69,7 @@ pip install piravel[mysql]      # or piravel[mariadb], piravel[pgsql], piravel[a
 Until the first PyPI release, install the packages from GitHub:
 
 ```
-pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade" "git+https://github.com/Laozofficial/piravel-auth" "git+https://github.com/Laozofficial/piravel"
+pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade" "git+https://github.com/Laozofficial/piravel-auth" "git+https://github.com/Laozofficial/piravel-validation" "git+https://github.com/Laozofficial/piravel"
 ```
 
 ## What works today
@@ -113,7 +113,15 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
   Cognito). `make:auth` scaffolds login, registration and password reset with views;
   `install:api`, `passport:install`, `passport:client`, `key:generate`, `session:table`.
 
-Not yet: validation rules, factories, mail, queues.
+- Validation, from [piravel-validation](https://github.com/Laozofficial/piravel-validation):
+  `request.validate({'title': 'required|string|max:255'})` with every Laravel rule, nested and
+  wildcard fields, `Rule.in_`, `Rule.unique('users').ignore(user)`, `Password.min(8).mixedCase()`,
+  custom rule classes and closures, `make:request` form requests validated before the action
+  runs, `$errors` and `@error` in Blade, `old()`; invalid input answers 422 JSON to API clients
+  and redirects back with the errors and old input otherwise; multipart uploads as
+  `request.file('avatar')` with `image`, `mimes` and `dimensions` rules.
+
+Not yet: factories, mail, queues.
 
 ## Project layout
 
@@ -138,6 +146,7 @@ the libraries; none of them depends on the framework.
 | [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM: the Eloquent layer, query builder, schema builder, migrations |
 | [piravel-blade](https://github.com/Laozofficial/piravel-blade) | the Blade compiler and renderer |
 | [piravel-auth](https://github.com/Laozofficial/piravel-auth) | every way an app logs people in: sessions, tokens, JWT, OAuth2, social login, hosted providers |
+| [piravel-validation](https://github.com/Laozofficial/piravel-validation) | Laravel's validator: the rules, Rule and Password builders, MessageBag, file rules |
 
 Packages add commands by declaring them in the `piravel.commands` entry point group.
 

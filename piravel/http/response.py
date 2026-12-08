@@ -131,6 +131,10 @@ def _session() -> Any:
 
 
 def _errorsToDict(errors: Any) -> dict[str, list[str]]:
+    if hasattr(errors, "getMessageBag"):
+        errors = errors.getMessageBag()  # a Validator
+    elif hasattr(errors, "errors") and callable(errors.errors) and not hasattr(errors, "toDict"):
+        errors = errors.errors()  # a ValidationException
     if hasattr(errors, "toDict"):
         errors = errors.toDict()
     if isinstance(errors, str):

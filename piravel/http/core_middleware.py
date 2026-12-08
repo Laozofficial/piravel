@@ -26,15 +26,21 @@ class StartSession(Middleware):
             auth.session = session
         if sessions.shouldCollectGarbage():
             session.store.gc(sessions.lifetime)
-        response = next(request)
-        if request.isMethod("GET") and not request.ajax() and not request.wantsJson():
-            session.setPreviousUrl(request.fullUrl())
-        session.save()
-        cookies = requestContext.get("cookies")
-        if cookies is not None:
-            cookies.queue(sessions.cookieName, sessions.cookieValue(session), None if sessions.expireOnClose else sessions.lifetime,
-                          path=sessions.path, domain=sessions.domain, secure=sessions.secure, httpOnly=sessions.httpOnly,
-                          sameSite=sessions.sameSite)
+        try:
+            response = next(request)
+        finally:
+            # Validation and authorization failures leave the pipeline as exceptions, and the
+            # errors they flashed must still reach the next request, so the session is saved
+            # and its cookie queued whether or not the action returned.
+            if request.isMethod("GET") and not request.ajax() and not request.wantsJson():
+                session.setPreviousUrl(request.fullUrl())
+            session.save()
+            cookies = requestContext.get("cookies")
+            if cookies is not None:
+                cookies.queue(sessions.cookieName, sessions.cookieValue(session),
+                              None if sessions.expireOnClose else sessions.lifetime,
+                              path=sessions.path, domain=sessions.domain, secure=sessions.secure,
+                              httpOnly=sessions.httpOnly, sameSite=sessions.sameSite)
         return response
 
 

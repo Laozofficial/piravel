@@ -6,6 +6,7 @@ import html
 from typing import Any
 
 from piravel_auth import AuthenticationException, AuthorizationException, OAuthError, TokenException
+from piravel_validation import ValidationException
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from piravel.foundation.context import context
@@ -28,6 +29,8 @@ def renderException(request: Any, error: Exception) -> Response | None:
         return JSONResponse(error.toDict(), status_code=error.status)
     if isinstance(error, TokenException):
         return errorResponse(request, 401, str(error))
+    if isinstance(error, ValidationException):
+        return validationResponse(request, error)
     if isinstance(error, HttpException):
         response = errorResponse(request, error.status, error.message)
         for name, value in error.headers.items():
@@ -47,3 +50,38 @@ def errorResponse(request: Any, status: int, message: str) -> Response:
             f"padding-right:1rem;border-right:1px solid #ddd}}p{{color:#666}}</style></head>"
             f"<body><main><h1><span>{status}</span>{title}</h1>{f'<p>{detail}</p>' if detail else ''}</main></body></html>")
     return HTMLResponse(body, status_code=status)
+
+
+
+def validationResponse(request: Any, error: ValidationException) -> Response:
+    """Laravel's answer to invalid input: 422 JSON for API clients, otherwise back to the form with
+    the errors and the old input flashed to the session."""
+    if error.response is not None:
+        return error.response
+    if request.expectsJson():
+        return JSONResponse({"message": error.summary(), "errors": error.errors()}, status_code=error.status)
+    session = context().get("session")
+    if session is not None:
+        errors = dict(session.get("errors") or {}) if error.errorBag == "default" else {}
+        errors.update(error.errors())
+        session.flash("errors", errors)
+        if error.errorBag != "default":
+            bags = dict(session.get("errorBags") or {})
+            bags[error.errorBag] = error.errors()
+            session.flash("errorBags", bags)
+        session.flashInput(_flashableInput(request))
+    target = error.redirectTo or _backUrl(request, session)
+    return RedirectResponse(target, status_code=302)
+
+
+def _flashableInput(request: Any) -> dict:
+    from piravel_validation.files import isUploadedFile
+
+    hidden = {"password", "password_confirmation", "current_password", "_token", "_method"}
+    return {key: value for key, value in request.all().items()
+            if key not in hidden and not isUploadedFile(value) and not isinstance(value, (bytes, bytearray))}
+
+
+def _backUrl(request: Any, session: Any) -> str:
+    previous = session.previousUrl() if session is not None else None
+    return previous or request.header("referer") or "/"

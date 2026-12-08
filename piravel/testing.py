@@ -52,8 +52,9 @@ class TestResponse:
     def assertRedirect(this, location: str | None = None) -> "TestResponse":
         assert this.status in (301, 302, 303, 307, 308), f"Expected a redirect but received {this.status}."
         if location is not None:
-            actual = this.response.headers.get("location")
-            assert actual == location, f"Expected redirect to {location} but it went to {actual}."
+            actual = this.response.headers.get("location") or ""
+            matches = actual == location or (location.startswith("/") and actual.endswith(location))
+            assert matches, f"Expected redirect to {location} but it went to {actual}."
         return this
 
     def assertSee(this, text: str) -> "TestResponse":
@@ -82,6 +83,67 @@ class TestResponse:
         if value is not None:
             assert this.response.headers[name] == value
         return this
+
+    def assertUnprocessable(this) -> "TestResponse":
+        return this.assertStatus(422)
+
+    def assertJsonValidationErrors(this, keys: str | list[str] | dict[str, str]) -> "TestResponse":
+        errors = this.response.json().get("errors", {})
+        wanted = keys if isinstance(keys, (list, dict)) else [keys]
+        for key in wanted:
+            assert key in errors, f"Failed to find a validation error for [{key}]. Errors: {list(errors)}"
+            if isinstance(keys, dict):
+                assert any(keys[key] in message for message in errors[key]), (
+                    f"Expected [{key}] to carry {keys[key]!r}, got {errors[key]!r}.")
+        return this
+
+    def assertJsonMissingValidationErrors(this, keys: str | list[str] | None = None) -> "TestResponse":
+        errors = this.response.json().get("errors", {}) if this.response.headers.get("content-type", "").startswith("application/json") else {}
+        for key in ([keys] if isinstance(keys, str) else (keys or list(errors))):
+            assert key not in errors, f"Found an unexpected validation error for [{key}]: {errors[key]!r}"
+        return this
+
+    def assertValid(this, keys: str | list[str] | None = None) -> "TestResponse":
+        if this.status == 422:
+            return this.assertJsonMissingValidationErrors(keys)
+        session = this._sessionErrors()
+        for key in ([keys] if isinstance(keys, str) else (keys or list(session))):
+            assert key not in session, f"Found an unexpected validation error for [{key}] in the session."
+        return this
+
+    def assertInvalid(this, keys: str | list[str] | dict[str, str]) -> "TestResponse":
+        if this.status == 422:
+            return this.assertJsonValidationErrors(keys)
+        return this.assertSessionHasErrors(keys)
+
+    def assertSessionHasErrors(this, keys: str | list[str] | dict[str, str]) -> "TestResponse":
+        errors = this._sessionErrors()
+        wanted = keys if isinstance(keys, (list, dict)) else [keys]
+        for key in wanted:
+            assert key in errors, f"Session is missing an error for [{key}]. Errors: {list(errors)}"
+            if isinstance(keys, dict):
+                assert any(keys[key] in message for message in errors[key]), (
+                    f"Expected [{key}] to carry {keys[key]!r}, got {errors[key]!r}.")
+        return this
+
+    def assertSessionHasNoErrors(this) -> "TestResponse":
+        errors = this._sessionErrors()
+        assert not errors, f"Session has unexpected errors: {errors!r}"
+        return this
+
+    def assertSessionHas(this, key: str, value: Any = None) -> "TestResponse":
+        data = this._sessionData()
+        assert key in data, f"Session is missing [{key}]."
+        if value is not None:
+            assert data[key] == value, f"Expected session [{key}] to be {value!r}, got {data[key]!r}."
+        return this
+
+    def _sessionErrors(this) -> dict:
+        return dict(this._sessionData().get("errors") or {})
+
+    def _sessionData(this) -> dict:
+        reader = getattr(this, "_sessionReader", None)
+        return reader() if reader is not None else {}
 
 
 class TestCase(unittest.TestCase):
@@ -129,23 +191,41 @@ class TestCase(unittest.TestCase):
         return this
 
     def get(this, uri: str, headers: dict | None = None) -> TestResponse:
-        return TestResponse(this.client.get(uri, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+        return this._wrap(this.client.get(uri, headers={**this._headers, **(headers or {})}, follow_redirects=False))
 
-    def post(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
-        return TestResponse(this.client.post(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+    def post(this, uri: str, data: dict | None = None, headers: dict | None = None, files: dict | None = None) -> TestResponse:
+        return this._wrap(this.client.post(uri, data=data, files=files, headers={**this._headers, **(headers or {})},
+                                           follow_redirects=False))
+
+    def _wrap(this, response: Any) -> TestResponse:
+        wrapped = TestResponse(response)
+        wrapped._sessionReader = this._readSession
+        return wrapped
+
+    def _readSession(this) -> dict:
+        """The session the last response left behind, read straight from its store."""
+        from piravel.session import Session
+
+        raw = this.client.cookies.get(this.app.sessions.cookieName)
+        if not raw or this.app.sessions is None:
+            return {}
+        identifier = this.app.sessions.signer.unsign(raw)
+        if not identifier:
+            return {}
+        return dict(this.app.sessions.store().read(identifier) or {})
 
     def put(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
-        return TestResponse(this.client.put(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+        return this._wrap(this.client.put(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
 
     def patch(this, uri: str, data: dict | None = None, headers: dict | None = None) -> TestResponse:
-        return TestResponse(this.client.patch(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+        return this._wrap(this.client.patch(uri, data=data, headers={**this._headers, **(headers or {})}, follow_redirects=False))
 
     def delete(this, uri: str, headers: dict | None = None) -> TestResponse:
-        return TestResponse(this.client.delete(uri, headers={**this._headers, **(headers or {})}, follow_redirects=False))
+        return this._wrap(this.client.delete(uri, headers={**this._headers, **(headers or {})}, follow_redirects=False))
 
     def _json(this, method: str, uri: str, data: dict | None, headers: dict | None) -> TestResponse:
         merged = {"Accept": "application/json", **this._headers, **(headers or {})}
-        return TestResponse(this.client.request(method, uri, json=data, headers=merged, follow_redirects=False))
+        return this._wrap(this.client.request(method, uri, json=data, headers=merged, follow_redirects=False))
 
     def getJson(this, uri: str, headers: dict | None = None) -> TestResponse:
         return this._json("GET", uri, None, headers)
