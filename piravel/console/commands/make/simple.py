@@ -1,0 +1,98 @@
+"""Generators that are one stub and one folder."""
+
+from piravel.console.commands.make.generator import GeneratorCommand, snake
+
+
+class MakeRequestCommand(GeneratorCommand):
+    signature = "make:request {name : The name of the form request} {--force : Overwrite if it exists}"
+    description = "Create a new form request class"
+    type = "Request"
+    folder = ("app", "requests")
+    suffix = "Request"
+
+    def handle(this) -> int:
+        return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "request.stub", {}) else 1
+
+
+class MakeResourceCommand(GeneratorCommand):
+    signature = "make:resource {name : The name of the API resource} {--force : Overwrite if it exists}"
+    description = "Create a new API resource"
+    type = "Resource"
+    folder = ("app", "resources")
+    suffix = "Resource"
+
+    def handle(this) -> int:
+        return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "resource.stub", {}) else 1
+
+
+class MakePolicyCommand(GeneratorCommand):
+    signature = (
+        "make:policy {name : The name of the policy}"
+        " {--m|model= : The model the policy applies to}"
+        " {--force : Overwrite if it exists}"
+    )
+    description = "Create a new policy class"
+    type = "Policy"
+    folder = ("app", "policies")
+    suffix = "Policy"
+
+    def handle(this) -> int:
+        className = this.qualifyClass(this.argument("name"))
+        model = this.option("model") or className[: -len("Policy")]
+        variable = snake(model)
+        replacements = {
+            "modelImport": f", {model}" if model != "User" else "",
+            "modelVariable": variable or "model",
+            "modelHint": f": {model}",
+        }
+        return 0 if this.writeClass(className, "policy.stub", replacements) else 1
+
+
+class MakeMiddlewareCommand(GeneratorCommand):
+    signature = "make:middleware {name : The name of the middleware} {--force : Overwrite if it exists}"
+    description = "Create a new middleware class"
+    type = "Middleware"
+    folder = ("app", "middleware")
+
+    def handle(this) -> int:
+        return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "middleware.stub", {}) else 1
+
+
+class MakeCommandCommand(GeneratorCommand):
+    signature = (
+        "make:command {name : The name of the command class}"
+        " {--command= : The terminal command that will be used to invoke the class}"
+        " {--force : Overwrite if it exists}"
+    )
+    description = "Create a new console command"
+    type = "Console command"
+    folder = ("app", "console", "commands")
+    suffix = "Command"
+
+    def handle(this) -> int:
+        className = this.qualifyClass(this.argument("name"))
+        command = this.option("command") or "app:" + snake(className[: -len("Command")]).replace("_", "-")
+        path = this.writeClass(className, "command.stub", {"command": command})
+        if path:
+            this.comment("Register it in pyproject.toml under [project.entry-points.\"piravel.commands\"]:")
+            this.line(f"  {command} = \"app.console.commands.{className}:{className}\"")
+        return 0 if path else 1
+
+
+class MakeViewCommand(GeneratorCommand):
+    signature = "make:view {name : The dotted view name, like posts.index} {--force : Overwrite if it exists}"
+    description = "Create a new view"
+    type = "View"
+
+    def handle(this) -> int:
+        name = this.argument("name").strip()
+        relativePath = name.replace(".", "/") + ".blade.html"
+        path = this.root() / "resources" / "views" / relativePath
+        if path.exists() and not this.option("force"):
+            this.error(f"View already exists: resources/views/{relativePath}")
+            return 1
+        path.parent.mkdir(parents=True, exist_ok=True)
+        title = name.split(".")[-1].replace("_", " ").title()
+        path.write_text(this.render("view.stub", {"title": title}), encoding="utf-8", newline="\n")
+        this.info(f"View [resources/views/{relativePath}] created successfully.")
+        return 0

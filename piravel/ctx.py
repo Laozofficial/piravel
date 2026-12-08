@@ -11,6 +11,7 @@ one; the names are fixed now so generated code and docs can rely on them.
 """
 
 from piravel.foundation.context import Context
+from piravel.http.request import Request
 
 __all__ = [
     "Auth",
@@ -41,11 +42,14 @@ class _Injectable:
     """Marker base for everything resolvable from a Context by type hint."""
 
     @classmethod
+    def resolvable(cls) -> bool:
+        return cls.resolve is not _Injectable.resolve
+
+    @classmethod
     def resolve(cls, context: Context):
         raise NotImplementedError(f"ctx.{cls.__name__} is not implemented yet.")
 
 
-class Request(_Injectable): ...
 class Response(_Injectable): ...
 class Auth(_Injectable): ...
 class Gate(_Injectable): ...

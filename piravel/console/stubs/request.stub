@@ -1,0 +1,15 @@
+from piravel import FormRequest, public
+
+
+class {{ class }}(FormRequest):
+    @public
+    def authorize(this):
+        """Decide whether the user may make this request."""
+        return True
+
+    @public
+    def rules(this):
+        """Validation rules, in Laravel's syntax."""
+        return {
+            # 'title': 'required|string|max:255',
+        }

@@ -1,0 +1,7 @@
+from piravel import Controller, ctx, public, view
+
+
+class {{ class }}(Controller):
+    @public
+    def index(this, request: ctx.Request):
+        return view('{{ viewPrefix }}.index')

@@ -1,0 +1,9 @@
+<!doctype html>
+<html>
+<head>
+  <title>{{ $appName }}</title>
+</head>
+<body>
+  <h1>{{ title }}</h1>
+</body>
+</html>

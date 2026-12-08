@@ -24,19 +24,33 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["piravel-console>=0.0.1"]
+dependencies = ["piravel-console>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
 
 [project.entry-points."piravel.commands"]
 about = "piravel.console.commands.about:AboutCommand"
+serve = "piravel.console.commands.serve:ServeCommand"
+"route:list" = "piravel.console.commands.route_list:RouteListCommand"
+"make:controller" = "piravel.console.commands.make.controller:MakeControllerCommand"
+"make:model" = "piravel.console.commands.make.model:MakeModelCommand"
+"make:migration" = "piravel.console.commands.make.migration:MakeMigrationCommand"
+"make:request" = "piravel.console.commands.make.simple:MakeRequestCommand"
+"make:resource" = "piravel.console.commands.make.simple:MakeResourceCommand"
+"make:policy" = "piravel.console.commands.make.simple:MakePolicyCommand"
+"make:middleware" = "piravel.console.commands.make.simple:MakeMiddlewareCommand"
+"make:command" = "piravel.console.commands.make.simple:MakeCommandCommand"
+"make:view" = "piravel.console.commands.make.simple:MakeViewCommand"
 
 [project.urls]
 Homepage = "https://github.com/Laozofficial/piravel"
 
 [tool.hatch.build.targets.wheel]
 packages = ["piravel"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"piravel/console/stubs" = "piravel/console/stubs"
 
 [tool.ruff]
 line-length = 100

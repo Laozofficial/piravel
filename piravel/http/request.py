@@ -1,0 +1,153 @@
+"""The request a controller action receives as `request: ctx.Request`.
+
+It wraps the ASGI request after the body has been read, so every method here is
+synchronous and an action never sees `await`.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from urllib.parse import parse_qs
+
+
+class Request:
+    def __init__(this, scope: dict, body: bytes = b"", routeParams: dict | None = None) -> None:
+        this.scope = scope
+        this.body = body
+        this.routeParams = dict(routeParams or {})
+        this.method: str = scope.get("method", "GET").upper()
+        this.path: str = scope.get("path", "/")
+        this.headers: dict[str, str] = {
+            name.decode("latin-1").lower(): value.decode("latin-1") for name, value in scope.get("headers", [])
+        }
+        this._query = {name: values[-1] if len(values) == 1 else values for name, values in
+                       parse_qs(scope.get("query_string", b"").decode("utf-8"), keep_blank_values=True).items()}
+        this._body: dict[str, Any] | None = None
+        this.attributes: dict[str, Any] = {}
+
+
+    def isMethod(this, method: str) -> bool:
+        return this.method == method.upper()
+
+    def isJson(this) -> bool:
+        return "application/json" in this.header("content-type", "")
+
+    def wantsJson(this) -> bool:
+        return "application/json" in this.header("accept", "") or this.isJson()
+
+    def expectsJson(this) -> bool:
+        return this.wantsJson() or this.ajax()
+
+    def ajax(this) -> bool:
+        return this.header("x-requested-with", "").lower() == "xmlhttprequest"
+
+    def is_(this, pattern: str) -> bool:
+        """Laravel's is(); `is` is a Python keyword."""
+        import fnmatch
+
+        return fnmatch.fnmatch(this.path.strip("/"), pattern.strip("/"))
+
+
+    def _parsedBody(this) -> dict[str, Any]:
+        if this._body is None:
+            this._body = {}
+            if this.body:
+                if this.isJson():
+                    try:
+                        data = json.loads(this.body)
+                        this._body = data if isinstance(data, dict) else {"_json": data}
+                    except ValueError:
+                        this._body = {}
+                elif "application/x-www-form-urlencoded" in this.header("content-type", ""):
+                    parsed = parse_qs(this.body.decode("utf-8"), keep_blank_values=True)
+                    this._body = {name: values[-1] if len(values) == 1 else values for name, values in parsed.items()}
+        return this._body
+
+    def all(this) -> dict[str, Any]:
+        return {**this._query, **this._parsedBody()}
+
+    def input(this, key: str | None = None, default: Any = None) -> Any:
+        data = this.all()
+        if key is None:
+            return data
+        return data.get(key, default)
+
+    def query(this, key: str | None = None, default: Any = None) -> Any:
+        return dict(this._query) if key is None else this._query.get(key, default)
+
+    def post(this, key: str | None = None, default: Any = None) -> Any:
+        data = this._parsedBody()
+        return dict(data) if key is None else data.get(key, default)
+
+    def json(this, key: str | None = None, default: Any = None) -> Any:
+        data = this._parsedBody()
+        return data if key is None else data.get(key, default)
+
+    def has(this, *keys: str) -> bool:
+        data = this.all()
+        return all(key in data for key in keys)
+
+    def filled(this, *keys: str) -> bool:
+        data = this.all()
+        return all(key in data and data[key] not in (None, "", []) for key in keys)
+
+    def missing(this, *keys: str) -> bool:
+        return not this.has(*keys)
+
+    def only(this, *keys: str) -> dict[str, Any]:
+        data = this.all()
+        return {key: data[key] for key in keys if key in data}
+
+    def exclude(this, *keys: str) -> dict[str, Any]:
+        """Laravel's except(); `except` is a Python keyword."""
+        return {key: value for key, value in this.all().items() if key not in keys}
+
+    def integer(this, key: str, default: int = 0) -> int:
+        try:
+            return int(this.input(key, default))
+        except (TypeError, ValueError):
+            return default
+
+    def boolean(this, key: str, default: bool = False) -> bool:
+        value = this.input(key, default)
+        if isinstance(value, bool):
+            return value
+        return str(value).lower() in {"1", "true", "on", "yes"}
+
+    def string(this, key: str, default: str = "") -> str:
+        value = this.input(key, default)
+        return "" if value is None else str(value)
+
+
+    def route(this, key: str | None = None, default: Any = None) -> Any:
+        return dict(this.routeParams) if key is None else this.routeParams.get(key, default)
+
+    def header(this, key: str, default: Any = None) -> Any:
+        return this.headers.get(key.lower(), default)
+
+    def bearerToken(this) -> str | None:
+        auth = this.header("authorization", "")
+        return auth[7:] if auth.lower().startswith("bearer ") else None
+
+    def ip(this) -> str | None:
+        forwarded = this.header("x-forwarded-for")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+        client = this.scope.get("client")
+        return client[0] if client else None
+
+    def url(this) -> str:
+        return this.path
+
+    def fullUrl(this) -> str:
+        qs = this.scope.get("query_string", b"").decode()
+        return this.path + (f"?{qs}" if qs else "")
+
+    def user(this) -> Any:
+        return this.attributes.get("user")
+
+    def validate(this, rules: dict[str, str]) -> dict[str, Any]:
+        """Placeholder until the validation rule set lands: returns only the keys named in rules."""
+        data = this.all()
+        return {field: data.get(field) for field in rules}

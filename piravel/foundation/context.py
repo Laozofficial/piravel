@@ -22,25 +22,25 @@ class Context:
 
     def __init__(this, request: Any = None) -> None:
         this.request = request
-        this._bag: dict[str, Any] = {}
+        this._shared: dict[str, Any] = {}
 
     def set(this, key: str, value: Any) -> "Context":
         """Hand a value forward, typically from middleware to a controller."""
-        this._bag[key] = value
+        this._shared[key] = value
         return this
 
     def get(this, key: str, default: Any = None) -> Any:
-        return this._bag.get(key, default)
+        return this._shared.get(key, default)
 
     def has(this, key: str) -> bool:
-        return key in this._bag
+        return key in this._shared
 
     def __enter__(this) -> "Context":
-        this._token = _current.set(this)
+        this._resetToken = _current.set(this)
         return this
 
-    def __exit__(this, *exc: object) -> None:
-        _current.reset(this._token)
+    def __exit__(this, *_exceptionInfo: object) -> None:
+        _current.reset(this._resetToken)
 
 
 def context() -> Context:

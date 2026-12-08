@@ -1,0 +1,5 @@
+from piravel import Controller, ctx, public
+
+
+class {{ class }}(Controller):
+    pass

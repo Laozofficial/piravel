@@ -57,6 +57,26 @@ cd blog
 piravel serve
 ```
 
+## What works today
+
+```
+piravel new blog            # project skeleton, virtual environment, git init
+cd blog
+piravel make:model Post --all
+piravel route:list
+piravel serve               # http://127.0.0.1:8000, reloads on change
+```
+
+- Routing: `Route.get/post/put/patch/delete/any/match`, `resource`, `apiResource` with
+  `only` and `exclude`, groups via `with Route.prefix().middleware().group():`, named routes.
+- Controllers with `ctx` injection: `request: ctx.Request`, `c: ctx.Context`, route params by name.
+- Responses: return a dict for JSON, a string for HTML, `response().json()`, `redirect().route()`.
+- Generators: `make:model`, `make:controller` (`--api`, `--resource`, `--model`), `make:migration`,
+  `make:request`, `make:resource`, `make:policy`, `make:middleware`, `make:command`, `make:view`.
+- A deliberately tiny `view()` that substitutes `{{ $name }}` until piravel-blade lands.
+
+Not yet: the ORM, migrations runner, validation rules, auth, sessions, Blade directives.
+
 ## Repositories
 
 Piravel is split the way Laravel is, one repository per layer. The framework depends on

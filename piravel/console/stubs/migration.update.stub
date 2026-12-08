@@ -1,0 +1,11 @@
+from piravel import Migration, Schema, Blueprint
+
+
+class {{ class }}(Migration):
+    def up(this):
+        with Schema.table('{{ table }}') as table:
+            pass
+
+    def down(this):
+        with Schema.table('{{ table }}') as table:
+            pass
