@@ -1,0 +1,23 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # The sibling packages come from their repositories until every release is on PyPI.
+      - run: |
+          pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm"
+          pip install -e ".[dev]"
+      - run: pytest -q

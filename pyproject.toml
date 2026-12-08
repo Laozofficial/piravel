@@ -27,6 +27,12 @@ classifiers = [
 dependencies = ["piravel-console>=0.0.1", "snakeorm>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30"]
 
 [project.optional-dependencies]
+# `piravel new` asks which database you use and installs the matching extra.
+mysql = ["snakeorm[mysql]>=0.0.1"]
+mariadb = ["snakeorm[mariadb]>=0.0.1"]
+pgsql = ["snakeorm[pgsql]>=0.0.1"]
+postgres = ["snakeorm[pgsql]>=0.0.1"]
+all = ["snakeorm[all]>=0.0.1"]
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
 
 [project.entry-points."piravel.commands"]
@@ -56,9 +62,6 @@ Homepage = "https://github.com/Laozofficial/piravel"
 
 [tool.hatch.build.targets.wheel]
 packages = ["piravel"]
-
-[tool.hatch.build.targets.wheel.force-include]
-"piravel/console/stubs" = "piravel/console/stubs"
 
 [tool.ruff]
 line-length = 100

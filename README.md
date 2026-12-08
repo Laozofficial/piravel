@@ -48,13 +48,28 @@ A Laravel developer relearns exactly one rule: `public function name()` becomes
   imports of your own classes, async: handled by the CLI or made optional.
 - **Errors teach.** Every framework exception explains itself and links to the fix.
 
-## Quick start (target experience)
+## Quick start
 
 ```
 pip install piravel
 piravel new blog
 cd blog
 piravel serve
+```
+
+`piravel new` asks which database the app will use (SQLite, MySQL, MariaDB or PostgreSQL),
+writes the matching `.env`, and installs the driver for it along with the framework.
+Pass `--database=mysql` to skip the question. SQLite needs nothing extra. On an existing
+install, the driver comes from an extra:
+
+```
+pip install piravel[mysql]      # or piravel[mariadb], piravel[pgsql], piravel[all]
+```
+
+Until the first PyPI release, install the three packages from GitHub:
+
+```
+pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel"
 ```
 
 ## What works today

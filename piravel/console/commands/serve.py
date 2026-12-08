@@ -20,7 +20,7 @@ class ServeCommand(Command):
         try:
             import uvicorn
         except ImportError:
-            this.fail("uvicorn is not installed. Run: pip install piravel[server]")
+            this.fail("uvicorn is not installed. Run: pip install uvicorn")
         host, port = this.option("host"), int(this.option("port"))
         os.environ["PIRAVEL_BASE_PATH"] = str(root)
         this.info(f"Piravel development server started: http://{host}:{port}")
