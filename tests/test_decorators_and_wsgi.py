@@ -99,3 +99,16 @@ def test_artisan_command_works_as_a_decorator():
     assert greet.__name__ == 'greet'
     assert [commandClass.signature for commandClass in Artisan.closures] == ['greet {name}']
     Artisan.reset()
+
+
+def test_install_apache_writes_the_cgi_script_and_htaccess_files(project, console):
+    app, stdout, _stderr = console
+    assert app.run(["install:apache", "--root", "--python=/home/site/app/.venv/bin/python"]) == 0
+    script = (project / "public" / "index.cgi").read_text(encoding="utf-8")
+    assert script.startswith("#!/home/site/app/.venv/bin/python\n")
+    assert "runCgi(application)" in script
+    assert "RewriteRule ^ index.cgi [L]" in (project / "public" / ".htaccess").read_text(encoding="utf-8")
+    assert "public/$1" in (project / ".htaccess").read_text(encoding="utf-8")
+    # A second run keeps what is there
+    assert app.run(["install:apache"]) == 0
+    assert "already exists" in stdout.getvalue()
