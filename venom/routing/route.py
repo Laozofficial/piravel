@@ -19,6 +19,8 @@ differences from a Laravel routes file.
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -188,10 +190,7 @@ class Router:
         route = this.byName(name)
         if route is None:
             raise LookupError(f"Route [{name}] not defined.")
-        uri = route.uri
-        for key, value in (params or {}).items():
-            uri = uri.replace("{" + key + "}", str(value))
-        return uri
+        return fillUri(route.uri, params)
 
 
 class Route:
@@ -272,6 +271,60 @@ class Route:
     @classmethod
     def group(cls, **attributes: Any) -> RouteGroup:
         return cls.router.group(**attributes)
+
+
+# A route parameter: {post}, {page?} (optional), {id:int} (typed), {id:int?}
+PARAMETER = re.compile(r"\{(\w+)(?::(\w+))?(\?)?\}")
+
+
+def parameterNames(uri: str) -> list[str]:
+    return [match.group(1) for match in PARAMETER.finditer(uri)]
+
+
+def optionalParameters(uri: str) -> list[str]:
+    return [match.group(1) for match in PARAMETER.finditer(uri) if match.group(3)]
+
+
+def expandUri(uri: str) -> list[str]:
+    """The paths a route answers, longest first. Trailing optional parameters may be left off, as
+    in Laravel: /users/{name?} answers /users/ada and /users. Starlette sees plain {name}."""
+    def plain(path: str) -> str:
+        return PARAMETER.sub(lambda match: "{" + match.group(1) + (f":{match.group(2)}" if match.group(2) else "") + "}", path)
+
+    variants = [plain(uri)]
+    segments = uri.rstrip("/").split("/")
+    while segments and PARAMETER.fullmatch(segments[-1]) and PARAMETER.fullmatch(segments[-1]).group(3):
+        segments.pop()
+        variants.append(plain("/".join(segments)) or "/")
+    return variants
+
+
+def fillUri(uri: str, params: dict[str, Any] | None) -> str:
+    """The route's path with its parameters filled. A missing optional parameter is left off, a missing
+    required one is an error, and parameters the route does not have become the query string."""
+    from urllib.parse import urlencode
+
+    remaining = dict(params or {})
+    missing: list[str] = []
+
+    def fill(match: re.Match) -> str:
+        name, _type, optional = match.groups()
+        if name in remaining and remaining[name] is not None:
+            return str(remaining.pop(name))
+        remaining.pop(name, None)
+        if optional:
+            return ""
+        missing.append(name)
+        return match.group(0)
+
+    filled = PARAMETER.sub(fill, uri)
+    if missing:
+        raise ValueError(f"Missing required parameter{'s' if len(missing) > 1 else ''} for the route: {', '.join(missing)}.")
+    filled = re.sub(r"/{2,}", "/", filled)
+    if len(filled) > 1:
+        filled = filled.rstrip("/")
+    query = urlencode({key: value for key, value in remaining.items() if value is not None}, doseq=True)
+    return f"{filled}?{query}" if query else filled
 
 
 def _joinPrefix(left: str, right: str) -> str:

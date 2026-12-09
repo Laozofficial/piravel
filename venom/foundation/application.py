@@ -276,9 +276,14 @@ class Application:
 
     def asgi(this) -> Starlette:
         this.boot()
+        from venom.routing.route import expandUri
+
+        # A route with optional parameters ({name?}) answers each of its shorter paths too.
         routes = [
-            StarletteRoute(route.uri, this._endpoint(route), methods=route.methods, name=route.routeName)
+            StarletteRoute(path, this._endpoint(route), methods=route.methods,
+                           name=route.routeName if index == 0 else None)
             for route in Route.router.routes
+            for index, path in enumerate(expandUri(route.uri))
         ]
         # A local disk with `serve` on is served at its url, so storage:link is not needed in development
         from venom.storage import Storage
@@ -309,6 +314,9 @@ class Application:
     def _endpoint(this, route: RouteDefinition):
         async def endpoint(incoming: StarletteRequest) -> Response:
             body = await incoming.body()
+            if "api" in route.middlewares:
+                # Routes from routes/api.py speak JSON: errors, validation and auth failures included.
+                incoming.scope["venom.api"] = True
             request = Request(incoming.scope, body, incoming.path_params)
             cookies = CookieJar(request, this._cookieDefaults())
             with Context(request) as requestContext:
@@ -405,13 +413,13 @@ class Application:
         message = "Not Found" if status == 404 else "Method Not Allowed"
         if NotFound.matches(error) and config("app.debug"):
             message = str(error)
-        if "application/json" in incoming.headers.get("accept", ""):
+        if _wantsJson(incoming):
             return JSONResponse({"message": message}, status_code=status)
         return HTMLResponse(f"<h1>{status} {message}</h1>", status_code=status)
 
     async def _serverError(this, incoming: StarletteRequest, error: Exception) -> Response:
         """With APP_DEBUG on, the page that explains the error and how to fix it; otherwise a plain 500."""
-        wantsJson = "application/json" in incoming.headers.get("accept", "")
+        wantsJson = _wantsJson(incoming)
         if config("app.debug"):
             from venom.foundation.errors import errorPayload, renderErrorPage
 
@@ -425,6 +433,14 @@ class Application:
         if wantsJson:
             return JSONResponse({"message": "Server Error"}, status_code=500)
         return HTMLResponse("<h1>500 Server Error</h1>", status_code=500)
+
+
+def _wantsJson(incoming: StarletteRequest) -> bool:
+    """JSON for API clients: a request under /api (or to an api route), or one that asks for JSON."""
+    path = incoming.url.path
+    return (bool(incoming.scope.get("venom.api")) or path == "/api" or path.startswith("/api/")
+            or "application/json" in incoming.headers.get("accept", "")
+            or "application/json" in incoming.headers.get("content-type", ""))
 
 
 def _importProvider(dotted: str) -> type:
@@ -536,6 +552,9 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
             bound[name] = kwargs[name]
         elif name in request.routeParams:
             kwargs[name] = request.routeParams[name]
+        elif name in _optionalParameters(context):
+            # An optional route parameter that was left off: the action's default, or None.
+            kwargs[name] = None if param.default is inspect.Parameter.empty else param.default
         elif isinstance(annotation, type) and issubclass(annotation, ctx._Injectable) and annotation.resolvable():
             kwargs[name] = annotation.resolve(context)
         elif param.default is not inspect.Parameter.empty:
@@ -545,6 +564,13 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
                 f"Cannot resolve parameter \"{name}\" for {getattr(handler, '__qualname__', handler)}. "
                 f"Type-hint it with a ctx type (request: ctx.Request) or match a route parameter.")
     return kwargs
+
+
+def _optionalParameters(context: Context) -> list[str]:
+    from venom.routing.route import optionalParameters
+
+    route = context.get("route")
+    return optionalParameters(route.uri) if route is not None else []
 
 
 def _bindModel(modelClass: type, parameterName: str, value: Any) -> Any:

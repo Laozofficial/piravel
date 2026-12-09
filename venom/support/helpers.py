@@ -88,11 +88,11 @@ def route(name: str, params: dict | Any = None) -> str:
 
     if params is not None and not isinstance(params, dict):
         key = getattr(params, "getRouteKey", lambda: getattr(params, "id", params))()
-        definition = Route.router.byName(name)
-        import re
+        from venom.routing.route import parameterNames
 
-        match = re.search(r"\{(\w+)\}", definition.uri) if definition else None
-        params = {match.group(1): key} if match else {}
+        definition = Route.router.byName(name)
+        names = parameterNames(definition.uri) if definition else []
+        params = {names[0]: key} if names else {}
     return Route.router.url(name, params)
 
 
@@ -333,3 +333,169 @@ def logger(message: Any = None, context: dict[str, Any] | None = None) -> Any:
         return Log
     Log.debug(message, context)
     return None
+
+
+# More of Laravel's helpers ---------------------------------------------------------------------------
+
+def e(value: Any, doubleEncode: bool = True) -> str:
+    """HTML-escape a value, as {{ }} does in a Fang view."""
+    import html
+
+    if hasattr(value, "toHtml"):
+        return value.toHtml()
+    text = "" if value is None else str(value)
+    if not doubleEncode:
+        text = html.unescape(text)
+    return html.escape(text, quote=True)
+
+
+def throw_if(condition: Any, exception: BaseException | type, *arguments: Any) -> Any:
+    """Raise the exception when the condition is truthy; otherwise return the condition."""
+    if value(condition):
+        raise exception(*arguments) if isinstance(exception, type) else exception
+    return condition
+
+
+def throw_unless(condition: Any, exception: BaseException | type, *arguments: Any) -> Any:
+    """Raise the exception when the condition is falsy; otherwise return the condition."""
+    if not value(condition):
+        raise exception(*arguments) if isinstance(exception, type) else exception
+    return condition
+
+
+def transform(target: Any, callback: Any, default: Any = None) -> Any:
+    """Run the callback on a filled value; a blank one gives the default (called when callable)."""
+    if filled(target):
+        return callback(target)
+    return default(target) if callable(default) else default
+
+
+def when(condition: Any, result: Any, default: Any = None) -> Any:
+    """The result when the condition holds, otherwise the default; either may be a callable."""
+    condition = value(condition)
+    if condition:
+        return result(condition) if callable(result) else result
+    return default(condition) if callable(default) else default
+
+
+def literal(**values: Any) -> Any:
+    """An object from keyword arguments: literal(name='Venom', version=1).name"""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(**values)
+
+
+def once(callback: Any) -> Any:
+    """Run the callback once per call site and remember the result, as Laravel's once() does:
+
+        def currentTeam():
+            return once(lambda: Team.find(auth().user().team_id))
+
+    Inside a request the memory lasts for that request; outside one it lasts for the process."""
+    import inspect
+
+    caller = inspect.stack()[1]
+    callSite = (caller.filename, caller.lineno)
+    store = _onceStore()
+    if callSite not in store:
+        store[callSite] = callback()
+    return store[callSite]
+
+
+def _onceStore() -> dict[Any, Any]:
+    from venom.foundation.context import context
+
+    current = context()
+    store = current.get("once")
+    if store is None:
+        store = {}
+        current.set("once", store)
+    return store
+
+
+def object_get(target: Any, key: str | None, default: Any = None) -> Any:
+    """Read a dotted path of attributes: object_get(order, 'customer.address.city')."""
+    if key is None or key == "":
+        return target
+    for segment in key.split("."):
+        if target is None or not hasattr(target, segment):
+            return value(default)
+        target = getattr(target, segment)
+    return target
+
+
+def secure_url(path: str = "") -> str:
+    """url(), always on https."""
+    built = url(path)
+    return "https://" + built.split("://", 1)[1] if "://" in built else built
+
+
+def secure_asset(path: str) -> str:
+    """asset(), always on https."""
+    built = asset(path)
+    return "https://" + built.split("://", 1)[1] if "://" in built else built
+
+
+def windows_os() -> bool:
+    import os
+
+    return os.name == "nt"
+
+
+def policy(target: Any) -> Any:
+    """The policy registered for a model, or for its class."""
+    from venom_auth.manager import manager
+
+    return manager.gate.getPolicyFor(target)
+
+
+def dump(*values: Any) -> Any:
+    """Print the values, readable, and carry on. Returns the first value, so it can wrap an expression."""
+    import pprint
+
+    for item in values:
+        pprint.pprint(_dumpable(item), width=110, sort_dicts=False)
+    return values[0] if values else None
+
+
+def dd(*values: Any) -> Any:
+    """Dump the values and stop. In a request the response shows them; elsewhere the process exits."""
+    from venom.foundation.context import context
+
+    if context().request is not None:
+        raise DumpAndDie(values)
+    dump(*values)
+    raise SystemExit(1)
+
+
+class DumpAndDie(Exception):
+    """Raised by dd() inside a request; the framework answers with the dumped values."""
+
+    def __init__(this, values: tuple[Any, ...]) -> None:
+        super().__init__("dd()")
+        this.values = values
+
+    def render(this, request: Any) -> Any:
+        import html
+        import pprint
+
+        from starlette.responses import HTMLResponse, JSONResponse
+
+        dumped = [_dumpable(item) for item in this.values]
+        if request is not None and request.expectsJson():
+            return JSONResponse(dumped if len(dumped) != 1 else dumped[0], status_code=500)
+        blocks = "".join(f"<pre style=\"background:#18171b;color:#ff8400;padding:12px;border-radius:6px;"
+                         f"white-space:pre-wrap;font:13px/1.5 monospace\">{html.escape(pprint.pformat(item, width=110, sort_dicts=False))}</pre>"
+                         for item in dumped)
+        return HTMLResponse(f"<!doctype html><html><body style=\"margin:16px\">{blocks}</body></html>", status_code=500)
+
+
+def _dumpable(item: Any) -> Any:
+    """Models, collections and resources show their data, not their object address."""
+    for method in ("toArray", "toDict", "all"):
+        if hasattr(item, method) and not isinstance(item, (dict, list, str)):
+            try:
+                return getattr(item, method)()
+            except TypeError:
+                continue
+    return item

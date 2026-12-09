@@ -596,6 +596,54 @@ class Str:
     def of(value: Any) -> "Stringable":
         return Stringable(value)
 
+    @staticmethod
+    def doesntStartWith(haystack: str, needles: str | Iterable[str]) -> bool:
+        return not Str.startsWith(haystack, needles)
+
+    @staticmethod
+    def doesntEndWith(haystack: str, needles: str | Iterable[str]) -> bool:
+        return not Str.endsWith(haystack, needles)
+
+    @staticmethod
+    def numbers(value: str) -> str:
+        """Only the digits: Str.numbers('(555) 123-4567') is '5551234567'."""
+        return "".join(character for character in value if character.isdigit())
+
+    @staticmethod
+    def repeat(value: str, times: int) -> str:
+        return value * times
+
+    @staticmethod
+    def transliterate(value: str, unknown: str = "?", strict: bool = False) -> str:
+        """The closest ASCII spelling: accents dropped, other characters kept or, strict, replaced."""
+        result = []
+        for character in value:
+            plain = unicodedata.normalize("NFKD", character).encode("ascii", "ignore").decode("ascii")
+            if plain:
+                result.append(plain)
+            elif not strict and not unicodedata.combining(character):
+                result.append(character if character.isascii() else unknown)
+            elif strict:
+                result.append(unknown)
+        return "".join(result)
+
+    @staticmethod
+    def markdown(value: str, options: dict[str, Any] | None = None) -> str:
+        """GitHub-flavoured Markdown to HTML. Uses the `markdown` package: pip install markdown."""
+        return _markdownToHtml(value, inline=False)
+
+    @staticmethod
+    def inlineMarkdown(value: str, options: dict[str, Any] | None = None) -> str:
+        """Markdown to HTML without the wrapping <p>, for a line of text."""
+        return _markdownToHtml(value, inline=True)
+
+    @staticmethod
+    def toHtmlString(value: str) -> Any:
+        """Marks the string as safe HTML, so {{ }} in a Fang view prints it without escaping."""
+        from fang import HtmlString
+
+        return HtmlString(value)
+
 
 def _listOf(value: str | Iterable[str]) -> list[str]:
     return [value] if isinstance(value, str) else list(value)
@@ -612,6 +660,17 @@ def _padWith(value: str, length: int, pad: str, side: str) -> str:
     left = missing // 2
     right = missing - left
     return (pad * (left // len(pad) + 1))[:left] + value + (pad * (right // len(pad) + 1))[:right]
+
+
+def _markdownToHtml(value: str, inline: bool) -> str:
+    try:
+        import markdown as markdownPackage
+    except ImportError as error:
+        raise ImportError("Str.markdown needs the markdown package: pip install markdown") from error
+    html = markdownPackage.markdown(value, extensions=["fenced_code", "tables"])
+    if inline and html.startswith("<p>") and html.endswith("</p>") and html.count("<p>") == 1:
+        html = html[3:-4]
+    return html
 
 
 class Stringable:
@@ -727,6 +786,29 @@ class Stringable:
 
     def whenNotEmpty(this, callback: Callable[["Stringable"], Any]) -> "Stringable":
         return this.when(this.isNotEmpty(), callback)
+
+    def classBasename(this) -> "Stringable":
+        return Stringable(this.value.rsplit(".", 1)[-1])
+
+    def toDate(this, phpFormat: str | None = None, tz: Any = None) -> Any:
+        """The string as a Carbon: parsed, or read with a format like 'd/m/Y'."""
+        from venom.support.carbon import Carbon
+
+        if phpFormat is None:
+            return Carbon.parse(this.value, tz)
+        return Carbon.createFromFormat(phpFormat, this.value, tz)
+
+    def whenExactly(this, value: str, callback: Callable[["Stringable"], Any]) -> "Stringable":
+        return this.when(this.value == value, callback)
+
+    def whenNotExactly(this, value: str, callback: Callable[["Stringable"], Any]) -> "Stringable":
+        return this.when(this.value != value, callback)
+
+    def whenIs(this, pattern: str | Iterable[str], callback: Callable[["Stringable"], Any]) -> "Stringable":
+        return this.when(Str.is_(pattern, this.value), callback)
+
+    def whenIsAscii(this, callback: Callable[["Stringable"], Any]) -> "Stringable":
+        return this.when(Str.isAscii(this.value), callback)
 
     def whenContains(this, needles: str | Iterable[str], callback: Callable[["Stringable"], Any]) -> "Stringable":
         return this.when(Str.contains(this.value, needles), callback)

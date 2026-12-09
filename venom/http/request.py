@@ -39,10 +39,14 @@ class Request:
         return "application/json" in this.header("content-type", "")
 
     def wantsJson(this) -> bool:
-        return "application/json" in this.header("accept", "") or this.isJson()
+        return this.isApi() or "application/json" in this.header("accept", "") or this.isJson()
 
     def expectsJson(this) -> bool:
         return this.wantsJson() or this.ajax()
+
+    def isApi(this) -> bool:
+        """True for a route from routes/api.py: its errors, redirects and validation failures answer in JSON."""
+        return bool(this.scope.get("venom.api"))
 
     def ajax(this) -> bool:
         return this.header("x-requested-with", "").lower() == "xmlhttprequest"

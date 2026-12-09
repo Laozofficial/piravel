@@ -43,6 +43,7 @@ from venom.console.scheduling import Schedule
 from venom.support.arr import Arr, collect, data_fill, data_forget, data_get, data_set, head, last
 from venom.support.carbon import Carbon, now, today
 from venom.support.str import Str, Stringable
+from venom.support.number import Number
 from venom.translation import Lang, __, trans, trans_choice
 from venom.support.collection import Collection
 from venom.database.raw import DB
@@ -65,6 +66,21 @@ from venom.support.config import config
 from venom.support.decorators import private, protected, public
 from venom.support.env import env
 from venom.support.helpers import (
+    DumpAndDie,
+    dd,
+    dump,
+    e,
+    literal,
+    object_get,
+    once,
+    policy,
+    secure_asset,
+    secure_url,
+    throw_if,
+    throw_unless,
+    transform,
+    when,
+    windows_os,
     app,
     app_path,
     asset,
@@ -135,7 +151,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module 'venom' has no attribute {name!r}")
 
 
-__version__ = "0.0.3"
+__version__ = "0.0.4"
 
 __all__ = [
     "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
@@ -220,6 +236,22 @@ __all__ = [
     "session",
     "throw",
     "url",
+    "DumpAndDie",
+    "dd",
+    "dump",
+    "e",
+    "literal",
+    "object_get",
+    "once",
+    "policy",
+    "secure_asset",
+    "secure_url",
+    "throw_if",
+    "throw_unless",
+    "transform",
+    "when",
+    "windows_os",
+    "Number",
     "app",
     "app_path",
     "asset",

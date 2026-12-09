@@ -3,7 +3,9 @@ from venomorm import HasFactory, Model
 
 class {{ class }}(HasFactory, Model):
     # The table name is derived from the class ({{ table }}). Override with: table = '{{ table }}'
-    fillable = []
+    # Its columns come from the migration: every column but id and the timestamps can be mass
+    # assigned, and boolean, date and datetime columns are cast for you. To choose yourself, set
+    # fillable = ['title', 'body'] (or guarded = ['is_admin']). Casts written here win.
     casts = {}
 
     # Relationships are class attributes that name the related model. Import the kind from venom:
