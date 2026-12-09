@@ -36,7 +36,8 @@ def test_make_controller_variants(project, console):
 def test_make_model_with_all(project, console):
     code, out, _ = run(console, "make:model", "Post", "--all")
     assert code == 0, out
-    assert "class Post(Model):" in (project / "app/Models/Post.py").read_text()
+    assert "class Post(HasFactory, Model):" in (project / "app/Models/Post.py").read_text()
+    assert (project / "database/factories/PostFactory.py").exists() and (project / "database/seeders/PostSeeder.py").exists()
     migrations = list((project / "database/migrations").glob("*_create_posts_table.py"))
     assert len(migrations) == 1
     assert re.match(r"\d{4}_\d{2}_\d{2}_\d{6}_create_posts_table\.py", migrations[0].name)

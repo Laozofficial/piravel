@@ -1,7 +1,7 @@
-from piravel import Model
+from piravel import HasFactory, Model
 
 
-class {{ class }}(Model):
+class {{ class }}(HasFactory, Model):
     # The table name is derived from the class ({{ table }}). Override with: table = '{{ table }}'
     fillable = []
     casts = {}
