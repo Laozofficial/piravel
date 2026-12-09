@@ -143,7 +143,7 @@ def _registerDefaults() -> None:
     register(lambda error: type(error).__name__ == "RelationNotFound",
              title="The relationship is not declared",
              explanation="Code asked the model for a relationship it does not declare. Relationships are class attributes on the model.",
-             solution="Declare it on the model, for example comments = HasMany(Comment) or author = BelongsTo(User), and check the "
+             solution="Declare it on the model, for example comments = HasMany('Comment') or author = BelongsTo('User'), and check the "
                       "name used in with_(), load() and whenLoaded() matches it exactly.")
     register(lambda error: isinstance(error, AttributeError) and "has no attribute or relationship named" in _message(error),
              title="The model has no such attribute",

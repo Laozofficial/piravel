@@ -155,3 +155,31 @@ def test_fake_and_make_factory(project, console):
     assert code == 0, out + err
     assert (project / "database" / "factories" / "OrderFactory.py").is_file()
     assert "HasFactory" in (project / "app" / "Models" / "Order.py").read_text(encoding="utf-8")
+
+
+def test_factories_write_columns_outside_fillable(project, console):
+    """As in Laravel, a factory is not a form: it sets every column it defines, fillable or not."""
+    useProject(project, console)
+    from app.Models.User import User
+
+    class BackdatedFactory(Factory):
+        model = User
+
+        def definition(this):
+            return {"name": "Old", "email": fake().unique().safeEmail(), "created_at": "2020-01-02 03:04:05"}
+
+    user = BackdatedFactory.new().create()
+    assert str(User.find(user.id).created_at).startswith("2020-01-02")
+    # A form going through fill() still cannot set it
+    assert "created_at" not in User({"created_at": "2020-01-02 03:04:05"}).attributes
+
+
+def test_every_relationship_kind_is_importable_from_piravel():
+    import piravel
+
+    for name in ["HasOne", "HasMany", "BelongsTo", "BelongsToMany", "HasOneThrough", "HasManyThrough", "MorphOne",
+                 "MorphMany", "MorphTo", "MorphToMany", "MorphedByMany", "Relation"]:
+        assert name in piravel.__all__ and getattr(piravel, name) is getattr(__import__("snakeorm"), name)
+    from piravel.schema import morphs, nullableMorphs  # noqa: F401
+
+    assert piravel.class_basename(piravel.Model) == "Model" and piravel.class_basename(piravel.Model()) == "Model"

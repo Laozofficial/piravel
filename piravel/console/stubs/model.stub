@@ -6,6 +6,8 @@ class {{ class }}(HasFactory, Model):
     fillable = []
     casts = {}
 
-    # Relationships are declarations. Uncomment and adjust:
-    # author = BelongsTo(User)
-    # comments = HasMany(Comment)
+    # Relationships are class attributes that name the related model. Import the kind from piravel:
+    # user     = BelongsTo('User')                  # {{ table }}.user_id points at users.id
+    # comments = HasMany('Comment')                 # comments has a column for this model's id
+    # tags     = BelongsToMany('Tag')               # through a pivot table such as post_tag
+    # images   = MorphMany('Image', 'imageable')    # images.imageable_type + images.imageable_id
