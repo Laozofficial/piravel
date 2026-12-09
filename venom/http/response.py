@@ -27,7 +27,7 @@ class ResponseFactory:
     def view(this, name: str, data: dict | None = None, status: int = 200) -> Response:
         from venom.view import view
 
-        return HTMLResponse(view(name, data or {}), status_code=status)
+        return HTMLResponse(str(view(name, data or {})), status_code=status)
 
 
 class Redirector:

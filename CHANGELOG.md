@@ -11,6 +11,10 @@ read and patched:
 
 ## [Unreleased]
 
+### Fixed
+
+- `response().view(name, data, status)` renders the view; it raised an error for any status.
+
 ## [0.0.1] - 2026-12-09
 
 The first release. The framework.
