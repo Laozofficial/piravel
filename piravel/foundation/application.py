@@ -306,7 +306,8 @@ class Application:
             fallback = RouteDefinition(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], "/{path:path}",
                                        Route.router.fallbackAction, middlewares=["web"])
             routes.append(StarletteRoute(fallback.uri, this._endpoint(fallback), methods=fallback.methods))
-        return Starlette(debug=bool(config("app.debug")), routes=routes,
+        # Starlette's own debug page is off: Piravel renders its teaching page from _serverError instead.
+        return Starlette(debug=False, routes=routes,
                          exception_handlers={404: this._notFound, 405: this._notFound,
                                              Exception: this._serverError})
 
@@ -413,10 +414,19 @@ class Application:
         return HTMLResponse(f"<h1>{status} {message}</h1>", status_code=status)
 
     async def _serverError(this, incoming: StarletteRequest, error: Exception) -> Response:
+        """With APP_DEBUG on, the page that explains the error and how to fix it; otherwise a plain 500."""
+        wantsJson = "application/json" in incoming.headers.get("accept", "")
         if config("app.debug"):
-            text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
-            return PlainTextResponse(text, status_code=500)
-        if "application/json" in incoming.headers.get("accept", ""):
+            from piravel.foundation.errors import errorPayload, renderErrorPage
+
+            try:
+                if wantsJson:
+                    return JSONResponse(errorPayload(error, incoming), status_code=500)
+                return HTMLResponse(renderErrorPage(error, incoming), status_code=500)
+            except Exception:  # noqa: BLE001  (if the error page itself fails, the plain traceback still helps)
+                text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+                return PlainTextResponse(text, status_code=500)
+        if wantsJson:
             return JSONResponse({"message": "Server Error"}, status_code=500)
         return HTMLResponse("<h1>500 Server Error</h1>", status_code=500)
 

@@ -80,6 +80,7 @@ cd blog
 piravel make:model Post --all
 piravel route:list
 piravel serve               # http://127.0.0.1:8000, reloads on change
+piravel tinker              # a Python prompt with your models loaded
 ```
 
 - Routing: `Route.get/post/put/patch/delete/any/match`, `resource`, `apiResource` with
@@ -130,10 +131,39 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
   array, failover, roundrobin, Amazon SES, Mailgun, Postmark and Resend, and your own engine
   through `Mail.extend('name', lambda config: MyTransport(config))`; `Mail.fake()` with
   `assertSent`, `assertQueued`, `assertNothingSent` and the mailable's own `assertSeeInHtml`,
-  `assertHasTo`; `make:mail --markdown`, `mail:publish`. (Queues are not here yet, so `queue()`
-  sends right away.)
+  `assertHasTo`; `make:mail --markdown`, `mail:publish`; `Mail.queue()` and `later()` go through the queue.
 
-Not yet: factories, queues, events, notifications.
+Everything below lives in the core, `from piravel import ...`:
+
+- Logging: the `Log` facade with Laravel's channel drivers (single, daily, stack, stderr, stdout,
+  syslog, array, null, custom), context, and every unhandled exception reported.
+- Events: `Event.dispatch`, listeners discovered from `app/Listeners`, subscribers, queued
+  listeners, `Event.fake()`; `make:event`, `make:listener`, `event:list`.
+- Cache: array, file, database, redis and null stores, tags, atomic locks, `Cache.remember`,
+  the `cache()` helper, `RateLimiter` and the `throttle:60,1` middleware; `cache:clear`, `cache:table`.
+- Queues: jobs with tries, backoff, timeouts, unique jobs, chains and middleware on sync,
+  database and redis connections; failed jobs; `dispatch()`, `Bus.fake()`, `Queue.fake()`;
+  `queue:work`, `queue:retry`, `queue:failed`, `queue:table`, `make:job`.
+- Storage: local and S3 disks, `Storage.fake()`, uploads with `request.file('avatar').store('avatars')`,
+  temporary URLs; `storage:link`.
+- Notifications: mail, database and broadcast channels, custom channels, on-demand routes,
+  queued notifications, `Notification.fake()`; `make:notification`, `notifications:table`.
+- Scheduling: `Schedule.command('emails:send').daily()` in `routes/console.py` with Laravel's
+  frequency methods, filters, `withoutOverlapping`, `onOneServer` and hooks; closure commands
+  with `Artisan.command`; `schedule:run`, `schedule:work`, `schedule:list`, `schedule:test`.
+- Helpers: `Str` and `Str.of()`, `Arr` and `data_get`, `Carbon` dates with `now()`,
+  `diffForHumans()` and `Carbon.setTestNow()`.
+- Localisation: `__('messages.welcome', {'name': 'Ada'})`, `trans_choice`, `lang/<locale>/*.py`
+  and `lang/<locale>.json`, a fallback locale, `App.setLocale()`.
+- Factories: `User.factory().count(3).create()` with states, sequences, relationships and
+  `fake()`; `make:factory`, `make:model --factory`.
+- The HTTP client: `Http.withToken(token).retry(3, 100).post(url, data)`, `Http.fake()` with
+  url patterns and sequences, `Http.assertSent`, `Http.pool`.
+- API resources: `JsonResource`, `ResourceCollection` and `UserResource.collection(User.paginate(15))`
+  in Laravel's paginated JSON shape; models, collections and dates returned from a route become JSON.
+- Errors that teach: with `APP_DEBUG` on, an unhandled exception renders a page that explains the
+  mistake in plain English, suggests the fix and the command to run, and shows your own code with
+  the framework's frames folded away. `piravel tinker` opens a Python prompt inside the app.
 
 ## Project layout
 
@@ -153,14 +183,16 @@ the libraries; none of them depends on the framework.
 
 | Repository | What it owns |
 |---|---|
-| [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, templates, sessions, mail, and its own commands |
+| [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, sessions, mail, events, cache, queues, storage, notifications, scheduling, the HTTP client, resources, and its own commands |
 | [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
 | [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM: the Eloquent layer, query builder, schema builder, migrations |
 | [piravel-blade](https://github.com/Laozofficial/piravel-blade) | the Blade compiler and renderer |
 | [piravel-auth](https://github.com/Laozofficial/piravel-auth) | every way an app logs people in: sessions, tokens, JWT, OAuth2, social login, hosted providers |
 | [piravel-validation](https://github.com/Laozofficial/piravel-validation) | Laravel's validator: the rules, Rule and Password builders, MessageBag, file rules |
 
-Packages add commands by declaring them in the `piravel.commands` entry point group.
+Packages add commands by declaring them in the `piravel.commands` entry point group. A project's
+own commands, the closures in `routes/console.py` and the classes in `app/Console/Commands`,
+register themselves when the console starts inside the project.
 
 ## Contributing
 
