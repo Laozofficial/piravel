@@ -14,7 +14,9 @@ class ResponseFactory:
         return HTMLResponse(content, status_code=status, headers=headers)
 
     def json(this, data: Any = None, status: int = 200, headers: dict | None = None) -> Response:
-        return JSONResponse(data, status_code=status, headers=headers)
+        from piravel.http.resources import PiravelJsonResponse
+
+        return PiravelJsonResponse(data, status_code=status, headers=headers)
 
     def noContent(this, status: int = 204) -> Response:
         return Response(status_code=status)
