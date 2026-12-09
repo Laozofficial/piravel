@@ -250,14 +250,17 @@ class Mailable:
         return target.send(this)
 
     def queue(this, mailer: Any = None) -> SentMessage | None:
-        """Piravel has no queue yet, so this sends right away; Mail.fake() still records it as queued."""
+        """Onto the queue, as a SendQueuedMailable job. Mail.fake() records it as queued."""
         from piravel.mail import Mail
 
         target = mailer or Mail.mailer(this.mailerName())
         return target.queue(this)
 
     def later(this, delay: Any, mailer: Any = None) -> SentMessage | None:
-        return this.queue(mailer)
+        from piravel.mail import Mail
+
+        target = mailer or Mail.mailer(this.mailerName())
+        return target.later(delay, this)
 
     def render(this) -> str:
         from piravel.mail import Mail

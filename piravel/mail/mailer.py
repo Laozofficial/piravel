@@ -123,10 +123,26 @@ class Mailer:
         return this._sendViews(view, data or {}, callback)
 
     def queue(this, view: Any, queue: str | None = None) -> SentMessage | None:
-        return this.send(view)
+        """Push the mailable onto the queue as a SendQueuedMailable job. A plain view is sent now."""
+        if not isinstance(view, Mailable):
+            return this.send(view)
+        from piravel.queue import Bus, SendQueuedMailable
+
+        view.mailer(this.name)
+        job = _queuedMailableJob(view, queue)
+        Bus.dispatch(job)
+        return None
 
     def later(this, delay: Any, view: Any, queue: str | None = None) -> SentMessage | None:
-        return this.send(view)
+        if not isinstance(view, Mailable):
+            return this.send(view)
+        from piravel.queue import Bus, SendQueuedMailable
+
+        view.mailer(this.name)
+        job = _queuedMailableJob(view, queue)
+        job.delay(delay)
+        Bus.dispatch(job)
+        return None
 
     def raw(this, text: str, callback: Callable[[Message], Any]) -> SentMessage | None:
         return this._sendViews({"raw": text}, {}, callback)
@@ -256,6 +272,25 @@ class Mailer:
                 message.to(address)
 
 
+def _queuedMailableJob(mailable: Mailable, queue: str | None):
+    """A SendQueuedMailable carrying the mailable's own connection, queue, delay and afterCommit settings,
+    read as plain values only: the Mailable class has queue() and delay() methods of its own."""
+    from piravel.queue import SendQueuedMailable
+
+    def setting(name: str) -> Any:
+        value = getattr(mailable, name, None)
+        return None if callable(value) else value
+
+    job = SendQueuedMailable(mailable)
+    job.connection = setting("connection")
+    job.queue = queue or setting("queue")
+    if setting("delay"):
+        job.delay(setting("delay"))
+    if setting("afterCommit") is True:
+        job.afterCommit()
+    return job
+
+
 class PendingMail:
     """`Mail.to(...)` before `.send(mailable)`: the recipients travel on the mailable."""
 
@@ -294,10 +329,14 @@ class PendingMail:
         return mailable
 
     def send(this, mailable: Mailable) -> SentMessage | None:
+        from piravel.contracts import ShouldQueue
+
+        if isinstance(mailable, ShouldQueue):
+            return this.queue(mailable)
         return this.mailer.send(this.fill(mailable))
 
     def sendNow(this, mailable: Mailable) -> SentMessage | None:
-        return this.send(mailable)
+        return this.mailer.send(this.fill(mailable))
 
     def queue(this, mailable: Mailable) -> SentMessage | None:
         return this.mailer.queue(this.fill(mailable))
