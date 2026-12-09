@@ -311,6 +311,13 @@ class Application:
                          exception_handlers={404: this._notFound, 405: this._notFound,
                                              Exception: this._serverError})
 
+    def wsgi(this):
+        """The same app for WSGI servers: Apache mod_wsgi, Passenger (cPanel's "Setup Python App"),
+        gunicorn's sync workers, or plain CGI through public/index.cgi."""
+        from piravel.foundation.wsgi import WsgiAdapter
+
+        return WsgiAdapter(this.asgi())
+
     def _endpoint(this, route: RouteDefinition):
         async def endpoint(incoming: StarletteRequest) -> Response:
             body = await incoming.body()
@@ -454,6 +461,9 @@ _controllerInstances: dict[Any, Any] = {}
 
 
 def _resolveAction(action: Any) -> tuple[Any, Any]:
+    if action is None:
+        raise TypeError("This route has no action. Pass one, Route.get('/', handler), "
+                        "or put @Route.get('/') directly above a function.")
     if isinstance(action, str) and "@" in action:
         # 'app.Http.Controllers.Auth.LoginController@login', Laravel's string form
         dotted, method = action.rsplit("@", 1)

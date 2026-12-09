@@ -165,6 +165,22 @@ Everything below lives in the core, `from piravel import ...`:
   mistake in plain English, suggests the fix and the command to run, and shows your own code with
   the framework's frames folded away. `piravel tinker` opens a Python prompt inside the app.
 
+## Deploying, including shared hosting
+
+`piravel serve` runs the app on uvicorn for development. In production any of these work, and a new
+project already contains the files each one needs:
+
+| Where | Entry point | How |
+|---|---|---|
+| A VPS or container | `public/index.py`, `app` (ASGI) | `uvicorn public.index:app --workers 4` behind nginx or Apache |
+| cPanel "Setup Python App", Plesk, Apache with Passenger | `passenger_wsgi.py` | Point the Python app at the project folder; Passenger finds the file itself |
+| Apache with mod_wsgi | `public/index.py`, `application` (WSGI) | `WSGIScriptAlias / /path/to/project/public/index.py` |
+| Plain Apache, CGI only (the cheapest shared hosting) | `public/index.cgi` + `public/.htaccess` | Point the domain at `public/`, or keep the root `.htaccess` that forwards into it |
+
+Every one of them serves the same app: `Application.wsgi()` wraps the ASGI app for WSGI servers, and
+CGI requests get their paths rebuilt from the request URL so the router sees `/posts/1`, not
+`/index.cgi`. CGI starts the app once per request, so use Passenger or mod_wsgi when the host has them.
+
 ## Project layout
 
 `piravel new` produces Laravel's folder structure file for file, with `.py` where Laravel

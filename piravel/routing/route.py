@@ -6,8 +6,15 @@
     with Route.middleware('auth').prefix('admin').group():
         Route.get('/dashboard', [AdminController, 'index'])
 
-Groups are `with` blocks because a Python lambda cannot hold statements. That is
-the only structural difference from a Laravel routes file.
+A closure route with more than one expression is a decorated function, because a
+Python lambda cannot hold statements:
+
+    @Route.get('/')
+    def welcome():
+        return view('welcome')
+
+Groups are `with` blocks for the same reason. Those two are the only structural
+differences from a Laravel routes file.
 """
 
 from __future__ import annotations
@@ -47,6 +54,11 @@ class RouteDefinition:
     def middleware(this, *names: str) -> "RouteDefinition":
         this.middlewares.extend(names)
         return this
+
+    def __call__(this, function: Callable[..., Any]) -> Callable[..., Any]:
+        """`@Route.get('/')` above a function makes that function the route's action."""
+        this.action = function
+        return function
 
     def withoutMiddleware(this, *names: str) -> "RouteDefinition":
         """Skip middleware a group would otherwise add, like Laravel: `.withoutMiddleware('csrf')`."""
@@ -188,35 +200,35 @@ class Route:
     router = Router()
 
     @classmethod
-    def get(cls, uri: str, action: Action) -> RouteDefinition:
+    def get(cls, uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(["GET", "HEAD"], uri, action)
 
     @classmethod
-    def post(cls, uri: str, action: Action) -> RouteDefinition:
+    def post(cls, uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(["POST"], uri, action)
 
     @classmethod
-    def put(cls, uri: str, action: Action) -> RouteDefinition:
+    def put(cls, uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(["PUT"], uri, action)
 
     @classmethod
-    def patch(cls, uri: str, action: Action) -> RouteDefinition:
+    def patch(cls, uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(["PATCH"], uri, action)
 
     @classmethod
-    def delete(cls, uri: str, action: Action) -> RouteDefinition:
+    def delete(cls, uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(["DELETE"], uri, action)
 
     @classmethod
-    def options(cls, uri: str, action: Action) -> RouteDefinition:
+    def options(cls, uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(["OPTIONS"], uri, action)
 
     @classmethod
-    def any(cls, uri: str, action: Action) -> RouteDefinition:
+    def any(cls, uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], uri, action)
 
     @classmethod
-    def match(cls, methods: list[str], uri: str, action: Action) -> RouteDefinition:
+    def match(cls, methods: list[str], uri: str, action: Action | None = None) -> RouteDefinition:
         return cls.router.add(methods, uri, action)
 
     @classmethod

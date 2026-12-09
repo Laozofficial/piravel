@@ -25,7 +25,18 @@ class Artisan:
     closures: list[type[ClosureCommand]] = []
 
     @classmethod
-    def command(cls, signature: str, closure: Callable[..., Any]) -> type[ClosureCommand]:
+    def command(cls, signature: str, closure: Callable[..., Any] | None = None) -> Any:
+        """Register a closure command. Without a closure it is a decorator:
+
+            @Artisan.command('mail:send {user}')
+            def sendMail(command, user): ...
+        """
+        if closure is None:
+            def register(function: Callable[..., Any]) -> Callable[..., Any]:
+                cls.command(signature, function)
+                return function
+
+            return register
         commandName = signature.split(" ")[0].split("{")[0].strip()
         className = "Closure_" + "".join(part.title() for part in commandName.replace(":", "_").split("_"))
         commandClass = type(className, (ClosureCommand,), {
