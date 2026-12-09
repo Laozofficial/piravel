@@ -77,6 +77,9 @@ def console():
     from piravel.console.commands.mail import MailPublishCommand, MakeMailCommand
     from piravel.console.commands.events import EventListCommand, MakeEventCommand, MakeListenerCommand
     from piravel.console.commands.cache import CacheClearCommand, CacheForgetCommand, CacheTableCommand
+    from piravel.console.commands.queue import (MakeJobCommand, QueueClearCommand, QueueFailedCommand, QueueFailedTableCommand,
+                                                QueueFlushCommand, QueueForgetCommand, QueueListenCommand, QueueRestartCommand,
+                                                QueueRetryCommand, QueueTableCommand, QueueWorkCommand)
     from piravel.console.commands.auth import (
         AuthClearResetsCommand,
         InstallApiCommand,
@@ -97,5 +100,7 @@ def console():
             MakeComponentCommand, ViewClearCommand, ViewCacheCommand, KeyGenerateCommand, MakeAuthCommand,
             InstallApiCommand, PassportInstallCommand, PassportClientCommand, AuthClearResetsCommand,
             SessionTableCommand, MakeMailCommand, MailPublishCommand, MakeEventCommand, MakeListenerCommand,
-            EventListCommand, CacheClearCommand, CacheForgetCommand, CacheTableCommand)
+            EventListCommand, CacheClearCommand, CacheForgetCommand, CacheTableCommand,
+            MakeJobCommand, QueueWorkCommand, QueueListenCommand, QueueTableCommand, QueueFailedTableCommand,
+            QueueFailedCommand, QueueRetryCommand, QueueForgetCommand, QueueFlushCommand, QueueClearCommand, QueueRestartCommand)
     return app, stdout, stderr

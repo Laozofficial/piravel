@@ -34,6 +34,7 @@ from piravel import ctx
 from piravel.auth import Auth
 from piravel.cache import Cache, cache
 from piravel.cache.limiter import Limit, RateLimiter
+from piravel.queue import Bus, Job, Queue, dispatch, dispatchSync
 from piravel.contracts import ShouldBeUnique, ShouldBroadcast, ShouldQueue
 from piravel.events import Dispatchable, Event, event
 from piravel.console import Command
@@ -97,6 +98,7 @@ __all__ = [
     "Address", "Attachment", "Content", "Envelope", "Headers", "Log", "Mail", "Mailable",
     "Dispatchable", "Event", "ShouldBeUnique", "ShouldBroadcast", "ShouldQueue", "event",
     "Cache", "Limit", "RateLimiter", "cache",
+    "Bus", "Job", "Queue", "dispatch", "dispatchSync",
     "Application",
     "Artisan",
     "Attribute",

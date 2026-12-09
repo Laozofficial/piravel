@@ -1,0 +1,10 @@
+from piravel.queue import Queueable
+
+
+class {{ class }}(Queueable):
+    def __init__(this):
+        pass
+
+    def handle(this):
+        """Execute the job, in the same process as its dispatch."""
+        pass
