@@ -234,7 +234,7 @@ class Carbon(dt.datetime):
         return Carbon.fromDateTime(this.replace(second=second))
 
     def add(this, amount: int | float, unit: str) -> "Carbon":
-        unit = unit.lower().rstrip("s")
+        unit = _singularUnit(unit)
         if unit in {"second", "minute", "hour", "day", "week"}:
             seconds = {"second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800}[unit]
             return Carbon.fromDateTime(dt.datetime.__add__(this, dt.timedelta(seconds=amount * seconds)))
@@ -345,10 +345,12 @@ class Carbon(dt.datetime):
         return this.setYear(this.year - (this.year - 1) % 100 + 99).endOfYear()
 
     def startOf(this, unit: str) -> "Carbon":
-        return getattr(this, "startOf" + unit[:1].upper() + unit[1:].rstrip("s"))()
+        unit = _singularUnit(unit)
+        return getattr(this, "startOf" + unit[:1].upper() + unit[1:])()
 
     def endOf(this, unit: str) -> "Carbon":
-        return getattr(this, "endOf" + unit[:1].upper() + unit[1:].rstrip("s"))()
+        unit = _singularUnit(unit)
+        return getattr(this, "endOf" + unit[:1].upper() + unit[1:])()
 
     def next(this, dayOfWeek: int | None = None) -> "Carbon":
         target = this.dayOfWeek if dayOfWeek is None else dayOfWeek
@@ -1291,3 +1293,11 @@ def fromStorage(value: dt.datetime) -> Carbon:
     """A date read from the database as a Carbon. Stored dates carry no zone (Laravel writes
     `Y-m-d H:i:s` in the app timezone), so a naive one is read in config('app.timezone')."""
     return Carbon.instance(value if value.tzinfo else value.replace(tzinfo=_defaultZone()))
+
+
+def _singularUnit(unit: str) -> str:
+    """'Days', 'day' and 'DAYS' are 'day'; 'centuries' is 'century'."""
+    unit = unit.lower().strip()
+    if unit.endswith("ies"):
+        return unit[:-3] + "y"
+    return unit[:-1] if unit.endswith("s") else unit

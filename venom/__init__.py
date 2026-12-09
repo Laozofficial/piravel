@@ -31,6 +31,7 @@ from venom_auth import (
 from venom import ctx
 from venom.auth import Auth
 from venom.cache import Cache, cache
+from venom.encryption import Crypt, DecryptException, EncryptException, Encrypter, decrypt, encrypt
 from venom.cache.limiter import Limit, RateLimiter
 from venom.queue import Bus, Job, Queue, dispatch, dispatchSync
 from venom.storage import Storage
@@ -151,7 +152,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module 'venom' has no attribute {name!r}")
 
 
-__version__ = "0.0.4"
+__version__ = "0.0.5"
 
 __all__ = [
     "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
@@ -200,6 +201,12 @@ __all__ = [
     "DB",
     "Gate",
     "Hash",
+    "Crypt",
+    "DecryptException",
+    "EncryptException",
+    "Encrypter",
+    "decrypt",
+    "encrypt",
     "HttpException",
     "Middleware",
     "MustVerifyEmail",

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "venom-framework"
-version = "0.0.4"
+version = "0.0.5"
 description = "Laravel for people who have never written Python."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -24,7 +24,7 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.3,<0.1", "venom-auth>=0.0.1,<0.1", "venom-validator>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10"]
+dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.3,<0.1", "venom-auth>=0.0.3,<0.1", "venom-validator>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10", "cryptography>=42"]
 
 [project.optional-dependencies]
 # The ORM is a package of its own, so any ORM can take its place (docs/design.md, section 16).
