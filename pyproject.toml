@@ -80,6 +80,11 @@ migrate = "piravel.console.commands.migrate:MigrateCommand"
 "storage:unlink" = "piravel.console.commands.storage:StorageUnlinkCommand"
 "make:notification" = "piravel.console.commands.notifications:MakeNotificationCommand"
 "notifications:table" = "piravel.console.commands.notifications:NotificationsTableCommand"
+"schedule:run" = "piravel.console.commands.schedule:ScheduleRunCommand"
+"schedule:list" = "piravel.console.commands.schedule:ScheduleListCommand"
+"schedule:work" = "piravel.console.commands.schedule:ScheduleWorkCommand"
+"schedule:test" = "piravel.console.commands.schedule:ScheduleTestCommand"
+"schedule:clear-cache" = "piravel.console.commands.schedule:ScheduleClearCacheCommand"
 "make:controller" = "piravel.console.commands.make.controller:MakeControllerCommand"
 "make:model" = "piravel.console.commands.make.model:MakeModelCommand"
 "make:migration" = "piravel.console.commands.make.migration:MakeMigrationCommand"
@@ -89,6 +94,9 @@ migrate = "piravel.console.commands.migrate:MigrateCommand"
 "make:middleware" = "piravel.console.commands.make.simple:MakeMiddlewareCommand"
 "make:command" = "piravel.console.commands.make.simple:MakeCommandCommand"
 "make:view" = "piravel.console.commands.make.simple:MakeViewCommand"
+
+[project.entry-points."piravel.command_providers"]
+project = "piravel.console.project:registerProjectCommands"
 
 [project.urls]
 Homepage = "https://github.com/Laozofficial/piravel"

@@ -41,6 +41,7 @@ from piravel.contracts import ShouldBeUnique, ShouldBroadcast, ShouldQueue
 from piravel.events import Dispatchable, Event, event
 from piravel.console import Command
 from piravel.console.artisan import Artisan
+from piravel.console.scheduling import Schedule
 from piravel.database import (
     DB,
     Attribute,
@@ -105,6 +106,7 @@ __all__ = [
     "AnonymousNotifiable", "MailMessage", "Notifiable", "Notification",
     "Application",
     "Artisan",
+    "Schedule",
     "Attribute",
     "Auth",
     "Authenticatable",
