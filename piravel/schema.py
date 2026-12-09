@@ -5,7 +5,7 @@
 
 from snakeorm.schema import (  # noqa: F401
     bigInteger, boolean, char, date, dateTime, decimal, double, enum, float_, foreignId, id, integer, json, longText,
-    mediumText, rememberToken, smallInteger, softDeletes, string, text, time, timestamp, timestamps, unsignedBigInteger,
+    mediumText, morphs, nullableMorphs, rememberToken, smallInteger, softDeletes, string, text, time, timestamp, timestamps, unsignedBigInteger,
     unsignedInteger, uuid,
 )
 from snakeorm.schema import __all__ as _helpers

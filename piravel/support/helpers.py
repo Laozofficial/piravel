@@ -101,3 +101,9 @@ def url(path: str = "") -> str:
 
     base = str(config("app.url") or "").rstrip("/")
     return f"{base}/{path.lstrip('/')}" if path else base
+
+
+def class_basename(value: Any) -> str:
+    """The class name without its module: class_basename(comment.commentable) is 'Post'."""
+    target = value if isinstance(value, type) else type(value)
+    return target.__name__

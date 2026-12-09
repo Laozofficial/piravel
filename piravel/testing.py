@@ -13,8 +13,7 @@ from typing import Any
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
-from piravel.support.project import basePath
+from piravel.support.project import projectApplication
 
 
 class TestResponse:
@@ -146,19 +145,59 @@ class TestResponse:
         return reader() if reader is not None else {}
 
 
+class RefreshDatabase:
+    """Mix into a TestCase so every test starts on a freshly migrated database, like Laravel's trait:
+
+        class PostTest(TestCase, RefreshDatabase):
+            seed = True   # also run DatabaseSeeder
+
+    Unless the environment names another, the database is in-memory SQLite (Laravel's phpunit.xml
+    default), so tests never touch database/database.sqlite.
+    """
+
+    seed: bool = False
+
+
 class TestCase(unittest.TestCase):
     """Boots the application once per test and gives Laravel's HTTP helpers."""
 
     baseUrl: str = "http://testserver"
+    # Environment for the tests, like the <env> lines of Laravel's phpunit.xml. Values already set win.
+    environment: dict[str, str] = {}
 
     def setUp(this) -> None:
         super().setUp()
         import os
 
-        os.environ.setdefault("APP_ENV", "testing")
-        this.app = Application(basePath(Path.cwd()))
+        defaults = {"APP_ENV": "testing", **this.environment}
+        if isinstance(this, RefreshDatabase):
+            defaults = {"DB_CONNECTION": "sqlite", "DB_DATABASE": ":memory:", **defaults}
+        for key, value in defaults.items():
+            os.environ.setdefault(key, value)
+        # A new app from bootstrap/app.py for every test, as Laravel's createApplication() does.
+        # Reusing one booted app would keep the first test's config, database included.
+        this.app = projectApplication(Path.cwd(), fresh=True)
         this.client = TestClient(this.app.asgi(), raise_server_exceptions=False)
         this._headers: dict[str, str] = {}
+        if isinstance(this, RefreshDatabase):
+            this.refreshDatabase()
+
+    def refreshDatabase(this) -> None:
+        """Drop every table, run every migration, and seed when the test class asks for it."""
+        import os
+
+        from snakeorm import Migrator
+
+        if os.environ.get("APP_ENV") == "production":
+            raise RuntimeError("RefreshDatabase drops every table, so it will not run with APP_ENV=production.")
+
+        Migrator(this.app.databasePath("migrations"), output=lambda *_messages: None).fresh()
+        if getattr(this, "seed", False):
+            import importlib
+
+            # Run in this process on this connection: an in-memory database lives only here
+            seeders = importlib.import_module("database.seeders.DatabaseSeeder")
+            seeders.DatabaseSeeder().run()
 
     def withHeaders(this, headers: dict[str, str]) -> "TestCase":
         this._headers.update(headers)

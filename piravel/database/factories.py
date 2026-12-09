@@ -187,7 +187,10 @@ class Factory:
         return getattr(module, name)
 
     def newModel(this, attributes: dict[str, Any]) -> Any:
-        model = this.modelName()(attributes)
+        # Factories skip the fillable guard, as Laravel's do: a factory writes columns like
+        # imageable_type that a form must never set
+        model = this.modelName()()
+        model.forceFill(attributes)
         if this.connectionName:
             model.setConnection(this.connectionName) if hasattr(model, "setConnection") else None
         return model
