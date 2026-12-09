@@ -58,6 +58,7 @@ from piravel.foundation.provider import ServiceProvider
 from piravel.http.exceptions import HttpException, abort, abortIf, abortUnless
 from piravel.http.middleware import Middleware
 from piravel.http.request import Request
+from piravel.mail import Address, Attachment, Content, Envelope, Headers, Mail, Mailable
 from piravel.validation import FormRequest, validator
 from piravel.http.response import Response, redirect, response
 from piravel.routing import Route
@@ -88,6 +89,7 @@ __version__ = "0.0.1"
 __all__ = [
     "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
     "ValidationRule", "Validator", "validator",
+    "Address", "Attachment", "Content", "Envelope", "Headers", "Mail", "Mailable",
     "Application",
     "Artisan",
     "Attribute",

@@ -121,7 +121,19 @@ piravel serve               # http://127.0.0.1:8000, reloads on change
   and redirects back with the errors and old input otherwise; multipart uploads as
   `request.file('avatar')` with `image`, `mimes` and `dimensions` rules.
 
-Not yet: factories, mail, queues.
+- Mail, in the core: `Mail.to(user).send(OrderShipped(order))` with mailables built from
+  `Envelope`, `Content` and `Attachment` (or the classic `build()` chain), every public attribute
+  of the mailable a variable in its view, Markdown mail with `<x-mail::message>`, `<x-mail::button>`,
+  `<x-mail::panel>`, `<x-mail::table>` and `<x-mail::subcopy>` rendered as HTML with the theme's CSS
+  inlined plus a plain text version, embedded images, tags and metadata, `Mail.send(view, data,
+  callback)`, `Mail.raw`, `Mail.html`, `alwaysFrom`/`alwaysTo`; transports smtp, sendmail, log,
+  array, failover, roundrobin, Amazon SES, Mailgun, Postmark and Resend, and your own engine
+  through `Mail.extend('name', lambda config: MyTransport(config))`; `Mail.fake()` with
+  `assertSent`, `assertQueued`, `assertNothingSent` and the mailable's own `assertSeeInHtml`,
+  `assertHasTo`; `make:mail --markdown`, `mail:publish`. (Queues are not here yet, so `queue()`
+  sends right away.)
+
+Not yet: factories, queues, events, notifications.
 
 ## Project layout
 
@@ -141,7 +153,7 @@ the libraries; none of them depends on the framework.
 
 | Repository | What it owns |
 |---|---|
-| [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, templates, and its own commands |
+| [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, templates, sessions, mail, and its own commands |
 | [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
 | [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM: the Eloquent layer, query builder, schema builder, migrations |
 | [piravel-blade](https://github.com/Laozofficial/piravel-blade) | the Blade compiler and renderer |

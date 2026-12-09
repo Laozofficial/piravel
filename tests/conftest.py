@@ -74,6 +74,7 @@ def console():
     )
     from piravel.console.commands.route_list import RouteListCommand
     from piravel.console.commands.view import ViewCacheCommand, ViewClearCommand
+    from piravel.console.commands.mail import MailPublishCommand, MakeMailCommand
     from piravel.console.commands.auth import (
         AuthClearResetsCommand,
         InstallApiCommand,
@@ -93,5 +94,5 @@ def console():
             MigrateResetCommand, MigrateRefreshCommand, MigrateFreshCommand, MigrateStatusCommand, DbSeedCommand,
             MakeComponentCommand, ViewClearCommand, ViewCacheCommand, KeyGenerateCommand, MakeAuthCommand,
             InstallApiCommand, PassportInstallCommand, PassportClientCommand, AuthClearResetsCommand,
-            SessionTableCommand)
+            SessionTableCommand, MakeMailCommand, MailPublishCommand)
     return app, stdout, stderr

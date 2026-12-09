@@ -190,6 +190,10 @@ The fifty most common beginner mistakes get a specific suggested fix.
 7. Queues, events, scheduler, mail, notifications, cache, storage
 8. Everything else
 
+Mail, and everything after it, lives in the framework itself (`piravel.mail`), not in a
+separate repository: the split into packages stops at the layers Laravel itself ships as
+reusable libraries (console, ORM, templates, auth, validation).
+
 Ship a tutorial that builds a blog in under an hour before any advanced feature. If a
 person with no Python experience cannot complete it, nothing else matters yet.
 

@@ -103,6 +103,7 @@ class Application:
         this._configureSessions()
         this._configureAuth()
         this._configureValidation()
+        this._configureMail()
         Route.router.reset()
         this._pipelines = {}
         this.providers = this._loadProviders()
@@ -155,6 +156,11 @@ class Application:
         from piravel.validation import bootValidation
 
         bootValidation(this)
+
+    def _configureMail(this) -> None:
+        from piravel.mail import bootMail
+
+        bootMail(this)
 
     def _forgetOtherProjects(this) -> None:
         """Drop cached project packages (app, config, ...) that were imported from another folder,
