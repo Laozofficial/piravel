@@ -1,9 +1,0 @@
-from piravel import public
-from snakeorm import Seeder
-
-
-class {{ class }}(Seeder):
-    @public
-    def run(this):
-        """Run the database seeds."""
-        pass

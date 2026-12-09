@@ -5,8 +5,8 @@ import unittest
 
 
 MIGRATION = """
-from snakeorm import Migration
-from snakeorm.schema import id, string, timestamps
+from venomorm import Migration
+from venomorm.schema import id, string, timestamps
 
 
 class CreateNotesTable(Migration):
@@ -15,7 +15,7 @@ class CreateNotesTable(Migration):
 """
 
 SEEDER = """
-from snakeorm import DB, Seeder
+from venomorm import DB, Seeder
 
 
 class DatabaseSeeder(Seeder):
@@ -31,8 +31,8 @@ def write(project, relativePath, content):
 
 
 def test_refresh_database_migrates_and_seeds_an_in_memory_database(project, monkeypatch):
-    from snakeorm import DB
-    from piravel.testing import RefreshDatabase, TestCase
+    from venomorm import DB
+    from venom.testing import RefreshDatabase, TestCase
 
     write(project, "database/migrations/2026_01_01_000000_create_notes_table.py", MIGRATION)
     write(project, "database/__init__.py", "")
@@ -67,7 +67,7 @@ def test_refresh_database_migrates_and_seeds_an_in_memory_database(project, monk
 BOOTSTRAP = """
 from pathlib import Path
 
-from piravel import Application
+from venom import Application
 
 app = Application(Path(__file__).resolve().parent.parent)
 """
@@ -76,8 +76,8 @@ app = Application(Path(__file__).resolve().parent.parent)
 def test_a_plain_test_before_refresh_database_never_touches_the_real_database(project, monkeypatch):
     import sqlite3
 
-    from snakeorm import DB
-    from piravel.testing import RefreshDatabase, TestCase
+    from venomorm import DB
+    from venom.testing import RefreshDatabase, TestCase
 
     write(project, "database/migrations/2026_01_01_000000_create_notes_table.py", MIGRATION)
     write(project, "bootstrap/__init__.py", "")

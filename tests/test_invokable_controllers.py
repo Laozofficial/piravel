@@ -2,10 +2,10 @@
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 ROUTES = """
-from piravel import Route
+from venom import Route
 from app.Http.Controllers import AboutController
 
 Route.get('/about', AboutController)
@@ -19,8 +19,8 @@ def test_an_invokable_controller_is_generated_and_routed(project, console):
     assert "def __call__(this, request: ctx.Request):" in source
     assert "return view('about')" in source
 
-    (project / "resources/views/about.blade.html").parent.mkdir(parents=True, exist_ok=True)
-    (project / "resources/views/about.blade.html").write_text("<h1>About us</h1>", encoding="utf-8")
+    (project / "resources/views/about.fang.html").parent.mkdir(parents=True, exist_ok=True)
+    (project / "resources/views/about.fang.html").write_text("<h1>About us</h1>", encoding="utf-8")
     (project / "routes/web.py").write_text(ROUTES, encoding="utf-8")
     client = TestClient(Application(project).asgi())
     response = client.get("/about")
@@ -39,9 +39,9 @@ def test_stubs_import_only_what_they_use(project, console):
     app, _stdout, _stderr = console
     assert app.run(["make:model", "Post", "-m", "-f"]) == 0
     factory = (project / "database/factories/PostFactory.py").read_text(encoding="utf-8")
-    assert factory.startswith("from snakeorm import Factory\n")
+    assert factory.startswith("from venomorm import Factory\n")
     migration = next((project / "database/migrations").glob("*create_posts_table.py")).read_text(encoding="utf-8")
-    assert "from snakeorm.schema import id, timestamps\n" in migration
+    assert "from venomorm.schema import id, timestamps\n" in migration
 
 
 def test_route_list_names_class_middleware_and_invokable_controllers(project, console):
@@ -50,7 +50,7 @@ def test_route_list_names_class_middleware_and_invokable_controllers(project, co
     assert app.run(["make:controller", "AboutController", "--invokable"]) == 0
     assert app.run(["make:middleware", "AddResponseTime"]) == 0
     (project / "routes/web.py").write_text(
-        "from piravel import Route\n"
+        "from venom import Route\n"
         "from app.Http.Controllers import AboutController\n"
         "from app.Http.Middleware import AddResponseTime\n\n\n"
         "@Route.fallback\n"
@@ -60,5 +60,5 @@ def test_route_list_names_class_middleware_and_invokable_controllers(project, co
     assert app.run(["route:list"]) == 0
     row = next(line for line in stdout.getvalue().splitlines() if "/about" in line)
     assert "AboutController" in row and "AddResponseTime" in row
-    from piravel import Route
+    from venom import Route
     assert Route.router.fallbackAction.__name__ == "missing"

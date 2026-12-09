@@ -1,0 +1,8 @@
+from venom import Authenticatable, HasApiTokens, MustVerifyEmail, Notifiable
+from venomorm import Model
+
+
+class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail, Notifiable):
+    fillable = ['name', 'email', 'password']
+    hidden = ['password', 'remember_token']
+    casts = {'email_verified_at': 'datetime'}

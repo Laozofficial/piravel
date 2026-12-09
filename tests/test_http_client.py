@@ -7,8 +7,8 @@ import threading
 
 import pytest
 
-from piravel import Http
-from piravel.http.client import ConnectionException, RequestException, StrayRequestException
+from venom import Http
+from venom.http.client import ConnectionException, RequestException, StrayRequestException
 
 
 class EchoHandler(http.server.BaseHTTPRequestHandler):
@@ -65,7 +65,7 @@ def test_requests_go_over_the_wire(server):
     response = Http.get(f"{server}/users", {"page": 2, "tags": ["a", "b"]})
     assert response.ok() and response.successful() and not response.failed()
     assert response.json("method") == "GET" and response.json()["path"] == "/users?page=2&tags=a&tags=b"
-    assert response["headers"]["user-agent"] == "Piravel/1.0" and response.header("content-type") == "application/json"
+    assert response["headers"]["user-agent"] == "Venom/1.0" and response.header("content-type") == "application/json"
     assert response.cookies() == {"session": "abc"} and response.reason() == "OK"
 
     posted = Http.withToken("secret").acceptJson().post(f"{server}/users", {"name": "Ada", "roles": ["admin"]})

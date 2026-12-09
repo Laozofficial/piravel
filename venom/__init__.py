@@ -1,0 +1,201 @@
+"""Venom: Laravel for people who have never written Python.
+
+The framework is importable from this one module: `from venom import Route, view, Auth`.
+The database is not part of it. Models, migrations, seeders and factories come from the ORM
+the app chose, under that ORM's own name (`from venomorm import Model`), so any ORM can take
+its place (docs/design.md, section 16).
+"""
+
+from venom_validator import (
+    ImplicitRule,
+    MessageBag,
+    Password,
+    Rule,
+    UploadedFile,
+    ValidationException,
+    ValidationRule,
+    Validator,
+)
+from venom_auth import (
+    Authenticatable,
+    AuthenticationException,
+    AuthorizationException,
+    Gate,
+    Hash,
+    MustVerifyEmail,
+    Password,
+    Policy,
+    Socialite,
+)
+
+from venom import ctx
+from venom.auth import Auth
+from venom.cache import Cache, cache
+from venom.cache.limiter import Limit, RateLimiter
+from venom.queue import Bus, Job, Queue, dispatch, dispatchSync
+from venom.storage import Storage
+from venom.notifications import AnonymousNotifiable, MailMessage, Notifiable, Notification
+from venom.contracts import ShouldBeUnique, ShouldBroadcast, ShouldQueue
+from venom.events import Dispatchable, Event, event
+from venom.console import Command
+from venom.console.artisan import Artisan
+from venom.console.scheduling import Schedule
+from venom.support.arr import Arr, collect, data_fill, data_forget, data_get, data_set, head, last
+from venom.support.carbon import Carbon, now, today
+from venom.support.str import Str, Stringable
+from venom.translation import Lang, __, trans, trans_choice
+from venom.support.collection import Collection
+from venom.database.raw import DB
+from venom.foundation.application import Application
+from venom.foundation.context import Context, context
+from venom.foundation.controller import Controller
+from venom.foundation.provider import ServiceProvider
+from venom.http.client import Http
+from venom.http.resources import AnonymousResourceCollection, JsonResource, MissingValue, ResourceCollection
+from venom.http.exceptions import HttpException, abort, abortIf, abortUnless
+from venom.http.middleware import Middleware
+from venom.http.request import Request
+from venom.log import Log
+from venom.mail import Address, Attachment, Content, Envelope, Headers, Mail, Mailable
+from venom.validation import FormRequest, validator
+from venom.http.response import Response, redirect, response
+from venom.routing import Route
+from venom.session import Session
+from venom.support.config import config
+from venom.support.decorators import private, protected, public
+from venom.support.env import env
+from venom.support.helpers import (
+    auth,
+    back,
+    bcrypt,
+    class_basename,
+    cookie,
+    csrf_field,
+    csrf_token,
+    method_field,
+    old,
+    route,
+    session,
+    throw,
+    url,
+)
+from venom.view import Fang, View, view
+
+# Sanctum and Passport keep their tokens through VenomORM models, so they load on first use and
+# an app on another ORM never imports them.
+_TOKEN_NAMES = {"HasApiTokens", "HasPassportTokens", "Passport", "Sanctum"}
+
+# The names that moved to the ORM package. `from venom import Model` says where they went.
+_ORM_NAMES = {
+    "Attribute", "BelongsTo", "BelongsToMany", "Blueprint", "Factory", "HasFactory", "HasMany",
+    "HasManyThrough", "HasOne", "HasOneThrough", "Migration", "Migrator", "Model", "ModelNotFound",
+    "MorphedByMany", "MorphMany", "MorphOne", "MorphTo", "MorphToMany", "Pivot", "Relation", "Schema", "Scope",
+    "Seeder", "Sequence", "SoftDeletes", "fake",
+}
+
+
+def __getattr__(name: str):
+    if name in _TOKEN_NAMES:
+        import venom_auth
+
+        if name == "Passport":
+            import venom.auth.passport_routes  # noqa: F401  (adds Passport.routes())
+        value = getattr(venom_auth, name)
+        globals()[name] = value
+        return value
+    if name in _ORM_NAMES:
+        raise ImportError(
+            f"{name} is not part of venom: it comes from the ORM. With VenomORM, Venom's default, write "
+            f"`from venomorm import {name}` (pip install \"venom-framework[venomorm]\"). Any other ORM works the same "
+            f"way, under its own name (docs/design.md, section 16). Without an ORM, `from venom import DB` "
+            f"still runs raw SQL: DB.select('select * from users where id = ?', [1]).")
+    raise AttributeError(f"module 'venom' has no attribute {name!r}")
+
+
+__version__ = "0.0.1"
+
+__all__ = [
+    "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
+    "ValidationRule", "Validator", "validator",
+    "Address", "Attachment", "Content", "Envelope", "Headers", "Log", "Mail", "Mailable",
+    "Dispatchable", "Event", "ShouldBeUnique", "ShouldBroadcast", "ShouldQueue", "event",
+    "Cache", "Limit", "RateLimiter", "cache",
+    "Bus", "Job", "Queue", "dispatch", "dispatchSync",
+    "Storage",
+    "AnonymousNotifiable", "MailMessage", "Notifiable", "Notification",
+    "Application",
+    "Artisan",
+    "Schedule",
+    "Http",
+    "JsonResource",
+    "ResourceCollection",
+    "AnonymousResourceCollection",
+    "MissingValue",
+    "Arr",
+    "collect",
+    "data_fill",
+    "data_forget",
+    "data_get",
+    "data_set",
+    "head",
+    "last",
+    "class_basename",
+    "Carbon",
+    "now",
+    "today",
+    "Str",
+    "Stringable",
+    "Lang",
+    "__",
+    "trans",
+    "trans_choice",
+    "Auth",
+    "Authenticatable",
+    "AuthenticationException",
+    "AuthorizationException",
+    "Fang",
+    "Collection",
+    "Command",
+    "Context",
+    "Controller",
+    "DB",
+    "Gate",
+    "Hash",
+    "HttpException",
+    "Middleware",
+    "MustVerifyEmail",
+    "Password",
+    "Policy",
+    "Request",
+    "Response",
+    "Route",
+    "ServiceProvider",
+    "Session",
+    "Socialite",
+    "View",
+    "abort",
+    "abortIf",
+    "abortUnless",
+    "auth",
+    "back",
+    "bcrypt",
+    "config",
+    "context",
+    "cookie",
+    "csrf_field",
+    "csrf_token",
+    "ctx",
+    "env",
+    "method_field",
+    "old",
+    "private",
+    "protected",
+    "public",
+    "redirect",
+    "response",
+    "route",
+    "session",
+    "throw",
+    "url",
+    "view",
+]

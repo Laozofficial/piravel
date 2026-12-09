@@ -1,0 +1,8 @@
+from venom import ctx, public, view
+from app.Http.Controllers.Controller import Controller
+
+
+class {{ class }}(Controller):
+    @public
+    def index(this, request: ctx.Request):
+        return view('{{ viewPrefix }}.index')

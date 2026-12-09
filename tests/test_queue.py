@@ -7,7 +7,7 @@ import threading
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -34,8 +34,8 @@ def seen(project):
 
 JOBS = """
 from pathlib import Path
-from piravel import Job
-from piravel.contracts import ShouldBeUnique
+from venom import Job
+from venom.contracts import ShouldBeUnique
 
 def note(text):
     path = Path(__file__).resolve().parents[2] / 'storage' / 'seen.log'
@@ -110,7 +110,7 @@ def test_sync_connection_runs_jobs_now_and_bus_fake_records_them(project):
     useSqlite(project)
     write(project, "config/queue.py", "config = {'default': 'sync', 'connections': {'sync': {'driver': 'sync'}}, 'failed': {'driver': 'array'}}\n")
     write(project, "routes/web.py", """
-from piravel import Bus, Route, dispatch
+from venom import Bus, Route, dispatch
 from app.Jobs.Work import Doomed, Ping, Flaky
 
 def go(request):
@@ -169,8 +169,8 @@ config = {'default': 'database', 'connections': {'database': {'driver': 'databas
     code, out, err = run(console, "migrate")
     assert code == 0, err
     write(project, "routes/web.py", """
-from piravel import Queue, Route, dispatch
-from snakeorm import DB
+from venom import Queue, Route, dispatch
+from venomorm import DB
 from app.Jobs.Work import Doomed, Flaky, Once, Ping, Releaser
 
 def push(request):
@@ -225,7 +225,7 @@ Route.get('/state', state)
     code, out, err = run(console, "queue:restart")
     assert code == 0 and "restart" in out.lower()
     code, out, err = run(console, "make:job", "ProcessPodcast")
-    assert code == 0 and (project / "app/Jobs/ProcessPodcast.py").read_text(encoding="utf-8").startswith("from piravel import Job")
+    assert code == 0 and (project / "app/Jobs/ProcessPodcast.py").read_text(encoding="utf-8").startswith("from venom import Job")
 
 
 def test_queued_listeners_and_mailables_go_through_the_queue(project, console):
@@ -233,12 +233,12 @@ def test_queued_listeners_and_mailables_go_through_the_queue(project, console):
     write(project, "config/queue.py", """
 config = {'default': 'database', 'connections': {'database': {'driver': 'database', 'table': 'jobs'}}, 'failed': {'driver': 'array'}}
 """)
-    write(project, "config/mail.py", "config = {'default': 'array', 'mailers': {'array': {'transport': 'array'}}, 'from': {'address': 'hello@example.com', 'name': 'Piravel'}}\n")
+    write(project, "config/mail.py", "config = {'default': 'array', 'mailers': {'array': {'transport': 'array'}}, 'from': {'address': 'hello@example.com', 'name': 'Venom'}}\n")
     run(console, "queue:table")
     assert run(console, "migrate")[0] == 0
     write(project, "app/Events/__init__.py", "")
     write(project, "app/Events/OrderShipped.py", """
-from piravel import Dispatchable
+from venom import Dispatchable
 
 class OrderShipped(Dispatchable):
     def __init__(this, orderId):
@@ -246,7 +246,7 @@ class OrderShipped(Dispatchable):
 """)
     write(project, "app/Listeners/__init__.py", "")
     write(project, "app/Listeners/SendShipmentNotification.py", """
-from piravel import ShouldQueue
+from venom import ShouldQueue
 from app.Events.OrderShipped import OrderShipped
 from app.Jobs.Work import note
 
@@ -258,7 +258,7 @@ class SendShipmentNotification(ShouldQueue):
 """)
     write(project, "app/Mail/__init__.py", "")
     write(project, "app/Mail/Welcome.py", """
-from piravel import Content, Envelope, Mailable, ShouldQueue
+from venom import Content, Envelope, Mailable, ShouldQueue
 
 class Welcome(Mailable, ShouldQueue):
     def __init__(this, name):
@@ -271,8 +271,8 @@ class Welcome(Mailable, ShouldQueue):
         return Content(htmlString='<p>Hello {{ $name }}</p>')
 """)
     write(project, "routes/web.py", """
-from piravel import Mail, Queue, Route
-from snakeorm import DB
+from venom import Mail, Queue, Route
+from venomorm import DB
 from app.Events.OrderShipped import OrderShipped
 from app.Mail.Welcome import Welcome
 
@@ -307,7 +307,7 @@ Route.get('/faked', faked)
     assert code == 0, err
     assert seen(project) == ["listener:7"]
     # The worker ran in this process, so the array mailer it used is the one we can read
-    from piravel.mail import Mail
+    from venom.mail import Mail
 
     assert [[message.getSubject(), [address.email for address in message.getTo()]] for message in Mail.mailer("array").transport().messages()] == [["Welcome Ada", ["ada@example.com"]]]
 
@@ -386,8 +386,8 @@ config = {{'default': 'sqlite', 'connections': {{'sqlite': {{'driver': 'sqlite',
 config = {'default': 'redis', 'connections': {'redis': {'driver': 'redis', 'connection': 'default', 'queue': 'default', 'retry_after': 90}}, 'failed': {'driver': 'array'}}
 """)
         write(project, "routes/web.py", """
-from piravel import Queue, Route
-from piravel.queue import WorkerOptions
+from venom import Queue, Route
+from venom.queue import WorkerOptions
 from app.Jobs.Work import Ping, Releaser
 
 def go(request):

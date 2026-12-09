@@ -69,11 +69,11 @@ def test_other_generators(project, console):
     assert code == 0 and "app:send-emails" in out
     assert "signature = 'app:send-emails'" in (project / "app/Console/Commands/SendEmailsCommand.py").read_text()
     assert run(console, "make:view", "posts.index")[0] == 0
-    assert (project / "resources/views/posts/index.blade.html").exists()
+    assert (project / "resources/views/posts/index.fang.html").exists()
 
 
 def test_route_list(project, console):
-    (project / "routes/api.py").write_text("from piravel import Route\nRoute.get('/ping', lambda: 1).name('ping')\n")
+    (project / "routes/api.py").write_text("from venom import Route\nRoute.get('/ping', lambda: 1).name('ping')\n")
     code, out, _ = run(console, "route:list")
     assert code == 0
     assert "/api/ping" in out and "ping" in out and "Closure" in out

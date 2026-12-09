@@ -1,12 +1,12 @@
-# Piravel design decisions
+# Venom design decisions
 
 This file is the constitution. Every API proposal is checked against it. Decisions
 here were made deliberately; reopen one with an issue, not a pull request.
 
-## 1. Who Piravel is for
+## 1. Who Venom is for
 
-Someone who has never written Python. Their first Python is a Piravel project. The
-secondary audience is Laravel developers, who should read a Piravel codebase on day one.
+Someone who has never written Python. Their first Python is a Venom project. The
+secondary audience is Laravel developers, who should read a Venom codebase on day one.
 Experienced Python developers are welcome but are not the design target, and their
 objections to magic, camelCase or `this` are expected and accepted.
 
@@ -14,20 +14,20 @@ The competitor is not Django or FastAPI. It is "learn JavaScript and use Next.js
 
 ## 2. The one rule
 
-When the Laravel way and the Pythonic way disagree, Piravel does it the Laravel way
+When the Laravel way and the Pythonic way disagree, Venom does it the Laravel way
 unless Python makes it impossible. Ties go to Laravel. Always.
 
 ## 3. Pure Python, no dialect (Option A)
 
-Piravel files are ordinary `.py` files run by CPython. There is no custom syntax, no
+Venom files are ordinary `.py` files run by CPython. There is no custom syntax, no
 transpiler, no import hook rewriting source. Reason: a dialect loses every editor,
 debugger, linter, formatter, type checker, tutorial and Stack Overflow answer. The only
-compiled language in Piravel is the template language (section 10), exactly as Blade is
+compiled language in Venom is the template language (section 10), exactly as Fang is
 the only compiled language in Laravel.
 
 Consequences that cannot be hidden and are taught on page one of the docs:
 
-| Laravel | Piravel | Why |
+| Laravel | Venom | Why |
 |---|---|---|
 | `$post->title` | `post.title` | no `$`, no arrow |
 | `Post::find(1)` | `Post.find(1)` | same dot |
@@ -95,7 +95,7 @@ namespace so autocomplete on `ctx.` is the tour of the framework and one import 
 (written by the generator) covers everything.
 
 ```python
-from piravel import ctx
+from venom import ctx
 
 def update(this, request: ctx.Request, gate: ctx.Gate, post: Post):
     gate.authorize('update', post)
@@ -152,18 +152,18 @@ deploy targets. Docs never mention alternatives. Virtual environments, pip, ASGI
 servers and imports of the user's own classes are handled by the CLI or hidden.
 
 ```
-pip install piravel
-piravel new blog
+pip install venom-framework
+venom new blog
 cd blog
-piravel serve
+venom serve
 ```
 
 The user never types `python`, `venv`, `pip install` or `uvicorn` again.
 
-## 10. Templates are Blade
+## 10. Templates are Fang
 
 HTML plus `@if`, `@foreach`, `{{ }}`, `@extends`, `@section`, components with slots,
-compiled to Python. Variables keep the `$` so existing Blade templates and tutorials
+compiled to Python. Variables keep the `$` so existing Fang templates and tutorials
 paste in unchanged. `{{ $post.author.name }}` rather than `->`.
 
 ## 11. Generators write the first version of everything
@@ -190,8 +190,8 @@ The fifty most common beginner mistakes get a specific suggested fix.
 7. Queues, events, scheduler, mail, notifications, cache, storage
 8. Everything else
 
-Mail, and everything after it, lives in the framework itself (`piravel.mail`, `piravel.queue`,
-`piravel.cache` and the rest), not in a separate repository: the split into packages stops at the
+Mail, and everything after it, lives in the framework itself (`venom.mail`, `venom.queue`,
+`venom.cache` and the rest), not in a separate repository: the split into packages stops at the
 layers Laravel itself ships as reusable libraries (console, ORM, templates, auth, validation).
 
 As of December 2026 steps 1 to 7 of this order exist, and step 8 has begun with the HTTP client,
@@ -204,17 +204,17 @@ person with no Python experience cannot complete it, nothing else matters yet.
 ## 14. Foundations under the hood
 
 Build on, never expose: Starlette for ASGI and HTTP primitives. The CLI
-(piravel-console) and the ORM (SnakeORM) are Piravel's own packages, in their own
-repositories. An app imports each package by its own name (`from snakeorm import Model`),
-never through `piravel`, so the ORM can be swapped out (section 16).
+(venom-console) and the ORM (VenomORM) are Venom's own packages, in their own
+repositories. An app imports each package by its own name (`from venomorm import Model`),
+never through `venom`, so the ORM can be swapped out (section 16).
 
-SnakeORM talks to the DB-API drivers directly (sqlite3, PyMySQL, psycopg) through its own
+VenomORM talks to the DB-API drivers directly (sqlite3, PyMySQL, psycopg) through its own
 query and schema grammars, one per database, the way Eloquent sits on PDO. SQLAlchemy was
 considered and rejected: its own naming and semantics would leak through error messages
 and edge cases, and `toSql()` must show exactly the SQL that runs.
 
 Original effort goes to the three things nobody has done well in Python: Eloquent with
-relationships and eager loading, a Blade compiler with components and slots, and the
+relationships and eager loading, a Fang compiler with components and slots, and the
 generator experience.
 
 ## 15. Prior art and why it did not win
@@ -222,56 +222,56 @@ generator experience.
 Masonite is the closest existing attempt and never reached critical mass. Orator was a
 near-direct Eloquent port and is abandoned. Study both. The lesson is maintenance load
 and the lack of a beginner-first story, not that the idea is wrong. Rails taught a
-generation Ruby; Piravel's job is to do that for Python.
+generation Ruby; Venom's job is to do that for Python.
 
-## 16. The ORM is swappable; Blade is not
+## 16. The ORM is swappable; Fang is not
 
-Piravel ships SnakeORM as its ORM, and it is a default, not a requirement. Someone who prefers
+Venom ships VenomORM as its ORM, and it is a default, not a requirement. Someone who prefers
 SQLAlchemy or another ORM must be able to use it without forking the framework or carrying
-SnakeORM along unused.
+VenomORM along unused.
 
-Blade is different. It is the one template engine, a hard dependency of the core, and there is
+Fang is different. It is the one template engine, a hard dependency of the core, and there is
 no contract for other engines. Supporting several would cost far more than it gives a beginner,
 so it waits until there is a real need (decided 2026-12-09).
 
 The rules that make this true:
 
-- The core never imports a package it does not need to start. `pip install piravel` runs a
+- The core never imports a package it does not need to start. `pip install venom-framework` runs a
   web app with routes, controllers, middleware, sessions, cache, queues and mail with no ORM
   installed.
 - Where the framework needs something from a package, it names a small contract and asks for
   whatever was registered for it. The package's bridge registers it. Nothing in the core
-  checks `isinstance(x, snakeorm.Model)`.
+  checks `isinstance(x, venomorm.Model)`.
 - A package owns everything that is only meaningful with it, as Laravel's components do.
   `illuminate/database` holds Eloquent, the query builder, migrations, seeders, factories, the
-  `migrate` commands and `DatabaseServiceProvider`. So SnakeORM holds its models, migrations,
+  `migrate` commands and `DatabaseServiceProvider`. So VenomORM holds its models, migrations,
   seeders, factories, its `migrate` and `db:seed` commands, and the
-  `snakeorm.piravel.DatabaseServiceProvider` that connects it to a Piravel app.
-- The generators stay in the core and write SnakeORM code. The ones that touch the ORM
+  `venomorm.venom.DatabaseServiceProvider` that connects it to a Venom app.
+- The generators stay in the core and write VenomORM code. The ones that touch the ORM
   (`make:model`, `make:migration`, `make:seeder`, `make:factory`, `make:auth`, `install:api`,
   `passport:install`, `passport:client`, and the `session:table`, `cache:table`, `queue:table`,
   `queue:failed-table` and `notifications:table` migrations) refuse to run, and say why, when
-  SnakeORM is not installed or the app turned it off with `dontDiscover`. The rest
+  VenomORM is not installed or the app turned it off with `dontDiscover`. The rest
   (`make:controller`, `make:request`, `make:view`, ...) run with any ORM. Generators for other
   ORMs and migration tools come later.
-- A bridge is a service provider. A package offers it through the `piravel.providers` entry
-  point and Piravel loads it before the app's own, as Laravel's package discovery does; an app
-  turns one off with `dontDiscover = ['snakeorm']` in `bootstrap/providers.py`, or lists a
+- A bridge is a service provider. A package offers it through the `venom.providers` entry
+  point and Venom loads it before the app's own, as Laravel's package discovery does; an app
+  turns one off with `dontDiscover = ['venomorm']` in `bootstrap/providers.py`, or lists a
   provider of its own there. A third-party bridge works the same way and gets no special treatment.
-- `piravel new` lists SnakeORM as the app's own dependency next to Piravel
-  (`dependencies = ["piravel", "snakeorm"]`, or `snakeorm[mysql]` and so on for the database
+- `venom new` lists VenomORM as the app's own dependency next to Venom
+  (`dependencies = ["venom", "venom-orm"]`, or `venomorm[mysql]` and so on for the database
   picked), so a beginner still gets a complete Laravel-shaped app on day one.
 
-The database contracts, in `piravel.contracts.database`:
+The database contracts, in `venom.contracts.database`:
 
 - **Connections.** Framework services that store rows (the database cache store, session
   driver, queue and failed-job tables, database notifications, password resets, the `exists`
-  and `unique` rules) ask `piravel.database.Database.connection(name)` for a connection with
+  and `unique` rules) ask `venom.database.Database.connection(name)` for a connection with
   Laravel's query builder shape: `table(name)` returning a builder with `where`, `first`,
   `get`, `insert`, `update`, `delete`, `increment` and `transaction`. A bridge registers the
   resolver. Without one, those drivers explain which bridge to install, and the file, array and
   redis drivers keep working.
-- **Raw SQL.** `from piravel import DB` (`select`, `selectOne`, `scalar`, `insert`,
+- **Raw SQL.** `from venom import DB` (`select`, `selectOne`, `scalar`, `insert`,
   `insertGetId`, `update`, `delete`, `statement`, `unprepared`, `transaction`) works with no ORM:
   the core opens the connections in `config/database.py` itself over the DB-API drivers, with `?`
   placeholders everywhere. When an ORM registered a resolver, `DB` forwards to the ORM's
@@ -284,15 +284,15 @@ The database contracts, in `piravel.contracts.database`:
   `NotFound.register(ModelNotFound)`, and the framework turns it into a 404 page or JSON.
 - **Testing.** `RefreshDatabase` points the app at an in-memory SQLite database through
   `DB_CONNECTION` and `DB_DATABASE`, then asks the registered refresher
-  (`Database.refreshUsing`) to run the migrations and seed. SnakeORM's bridge registers one.
+  (`Database.refreshUsing`) to run the migrations and seed. VenomORM's bridge registers one.
 - **Notifications.** `Notifiable.notifications()` queries the model registered with
-  `useDatabaseNotificationModel()`. SnakeORM's bridge registers its `DatabaseNotification`.
-- **Tinker.** A provider's `tinkerNames()` adds names to the `piravel tinker` prompt; SnakeORM's
+  `useDatabaseNotificationModel()`. VenomORM's bridge registers its `DatabaseNotification`.
+- **Tinker.** A provider's `tinkerNames()` adds names to the `venom tinker` prompt; VenomORM's
   adds `DB`, `Schema`, `Model` and the rest.
 
-Sanctum and Passport store tokens through SnakeORM models, as Laravel's do through Eloquent, so
-piravel-auth loads them on first use and the rest of auth needs no ORM.
+Sanctum and Passport store tokens through VenomORM models, as Laravel's do through Eloquent, so
+venom-auth loads them on first use and the rest of auth needs no ORM.
 
-Today SnakeORM is behind these contracts. Next come generators for other ORMs and migration
+Today VenomORM is behind these contracts. Next come generators for other ORMs and migration
 tools; auth's user providers and token storage, and validation, may follow.
 

@@ -1,0 +1,23 @@
+from venom import Notification, MailMessage, public
+
+
+class {{ class }}(Notification):
+    def __init__(this):
+        pass
+
+    @public
+    def via(this, notifiable):
+        """The channels the notification goes through: 'mail', 'database', 'broadcast' or a channel class."""
+        return ['mail']
+
+    @public
+    def toMail(this, notifiable):
+        return (MailMessage()
+                .line('The introduction to the notification.')
+                .action('Notification Action', 'https://laravel.com')
+                .line('Thank you for using our application!'))
+
+    @public
+    def toArray(this, notifiable):
+        """What the database channel stores."""
+        return {}

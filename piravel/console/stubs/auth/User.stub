@@ -1,8 +1,0 @@
-from piravel import Authenticatable, HasApiTokens, MustVerifyEmail, Notifiable
-from snakeorm import Model
-
-
-class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail, Notifiable):
-    fillable = ['name', 'email', 'password']
-    hidden = ['password', 'remember_token']
-    casts = {'email_verified_at': 'datetime'}

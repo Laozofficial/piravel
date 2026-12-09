@@ -1,0 +1,42 @@
+from venom import Auth, Hash, ctx, public, redirect, view
+from app.Http.Controllers.Controller import Controller
+from app.Models import User
+
+
+class RegisterController(Controller):
+    redirectTo = '/home'
+
+    @public
+    def showRegistrationForm(this):
+        return view('auth.register')
+
+    @public
+    def register(this, request: ctx.Request):
+        errors = this.validate(request)
+        if errors:
+            return redirect().back().withInput(request.exclude('password', 'password_confirmation')).withErrors(errors)
+        user = User.create({
+            'name': request.input('name'),
+            'email': request.input('email'),
+            'password': Hash.make(request.input('password')),
+        })
+        Auth.login(user)
+        return redirect(this.redirectTo)
+
+    @public
+    def validate(this, request: ctx.Request):
+        """Hand-rolled until the validation rule set lands: returns {field: message}."""
+        errors = {}
+        if not request.filled('name'):
+            errors['name'] = 'The name field is required.'
+        email = request.string('email')
+        if '@' not in email:
+            errors['email'] = 'Enter a valid email address.'
+        elif User.query().where('email', email).exists():
+            errors['email'] = 'That email address is already taken.'
+        password = request.string('password')
+        if len(password) < 8:
+            errors['password'] = 'The password must be at least 8 characters.'
+        elif password != request.string('password_confirmation'):
+            errors['password'] = 'The password confirmation does not match.'
+        return errors

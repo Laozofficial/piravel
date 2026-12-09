@@ -1,9 +1,0 @@
-from snakeorm import Migration, Schema, Blueprint
-
-
-class {{ class }}(Migration):
-    def up(this):
-        pass
-
-    def down(this):
-        pass

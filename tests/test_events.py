@@ -4,7 +4,7 @@ import re
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -27,7 +27,7 @@ def client(project, **options):
 def test_listeners_are_discovered_from_type_hints_and_provider_listen_dicts(project):
     write(project, "app/Events/__init__.py", "from .OrderShipped import OrderShipped\n")
     write(project, "app/Events/OrderShipped.py", """
-from piravel import Dispatchable
+from venom import Dispatchable
 
 class OrderShipped(Dispatchable):
     def __init__(this, order):
@@ -54,7 +54,7 @@ class LogShipment:
 """)
     write(project, "app/Providers/__init__.py", "from .AppServiceProvider import AppServiceProvider\n")
     write(project, "app/Providers/AppServiceProvider.py", """
-from piravel import Event, ServiceProvider
+from venom import Event, ServiceProvider
 from app.Events import OrderShipped
 from app.Listeners.LogShipment import LogShipment
 
@@ -66,7 +66,7 @@ class AppServiceProvider(ServiceProvider):
 """)
     write(project, "bootstrap/providers.py", "providers = ['app.Providers.AppServiceProvider']\n")
     write(project, "routes/web.py", """
-from piravel import Event, Route, event
+from venom import Event, Route, event
 from app.Events import OrderShipped
 from app.Listeners.SendShipmentNotification import SEEN
 
@@ -88,7 +88,7 @@ Route.get('/go', go)
 
 def test_until_halts_subscribers_and_closures(project):
     write(project, "routes/web.py", """
-from piravel import Event, Route
+from venom import Event, Route
 
 class UserLoggedIn:
     def __init__(this, name):
@@ -133,8 +133,8 @@ def test_model_events_reach_the_dispatcher(project):
 config = {'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'database': ':memory:'}}}
 """)
     write(project, "routes/web.py", """
-from piravel import Event, Route
-from snakeorm import DB, Model, Schema
+from venom import Event, Route
+from venomorm import DB, Model, Schema
 
 class PostCreated:
     def __init__(this, post):
@@ -168,7 +168,7 @@ Route.get('/go', go)
 
 def test_event_fake_records_and_asserts(project):
     write(project, "routes/web.py", """
-from piravel import Event, Route
+from venom import Event, Route
 
 class OrderShipped:
     def __init__(this, order):

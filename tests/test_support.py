@@ -2,8 +2,8 @@
 
 import datetime as dt
 
-from piravel import Arr, Carbon, Lang, Str, __, collect, data_fill, data_get, data_set, now, trans_choice
-from piravel.foundation.application import Application
+from venom import Arr, Carbon, Lang, Str, __, collect, data_fill, data_get, data_set, now, trans_choice
+from venom.foundation.application import Application
 
 
 def write(project, relativePath, content):
@@ -13,13 +13,13 @@ def write(project, relativePath, content):
 
 
 def test_str_covers_laravel_helpers():
-    assert Str.slug("Piravel Framework @ 2026") == "piravel-framework-at-2026"
+    assert Str.slug("Venom Framework @ 2026") == "venom-framework-at-2026"
     assert Str.camel("foo_bar baz") == "fooBarBaz" and Str.studly("foo_bar") == "FooBar" and Str.snake("fooBar") == "foo_bar"
     assert Str.kebab("fooBar") == "foo-bar" and Str.headline("steve_jobs") == "Steve Jobs" and Str.title("a tale of two cities") == "A Tale Of Two Cities"
     assert Str.limit("The quick brown fox", 9) == "The quick..." and Str.words("one two three four", 2, " >>>") == "one two >>>"
     assert Str.after("App\\Http\\Controllers", "App\\") == "Http\\Controllers" and Str.beforeLast("a.b.c", ".") == "a.b"
-    assert Str.between("[tag]", "[", "]") == "tag" and Str.contains("Piravel", ["rav", "nope"]) and not Str.contains("Piravel", "x")
-    assert Str.startsWith("Piravel", "Pir") and Str.endsWith("Piravel", ["el", "zz"]) and Str.is_("foo*", "foobar")
+    assert Str.between("[tag]", "[", "]") == "tag" and Str.contains("Venom", ["eno", "nope"]) and not Str.contains("Venom", "x")
+    assert Str.startsWith("Venom", "Ven") and Str.endsWith("Venom", ["om", "zz"]) and Str.is_("foo*", "foobar")
     assert Str.finish("path", "/") == "path/" and Str.finish("path/", "/") == "path/" and Str.start("path", "/") == "/path"
     assert Str.mask("taylor@example.com", "*", 3) == "tay***************" and Str.mask("taylor@example.com", "*", -15, 3) == "tay***@example.com"
     assert Str.plural("child") == "children" and Str.plural("car", 1) == "car" and Str.singular("cars") == "car"
@@ -28,12 +28,12 @@ def test_str_covers_laravel_helpers():
     assert Str.squish("  hello    world ") == "hello world" and Str.reverse("abc") == "cba" and Str.wordCount("Hello, world!") == 2
     assert Str.padLeft("5", 3, "0") == "005" and Str.padBoth("x", 5, "-") == "--x--" and Str.swap({"Tacos": "Burritos", "great": "fantastic"}, "Tacos are great!") == "Burritos are fantastic!"
     assert Str.isUuid(Str.uuid()) and Str.isUlid(Str.ulid()) and len(Str.random(40)) == 40 and Str.isJson('{"a": 1}') and not Str.isJson("{")
-    assert Str.ucfirst("piravel") == "Piravel" and Str.lcfirst("Piravel") == "piravel" and Str.wrap("value", '"') == '"value"'
+    assert Str.ucfirst("venom") == "Venom" and Str.lcfirst("Venom") == "venom" and Str.wrap("value", '"') == '"value"'
     assert Str.match(r"bar(?:s)?", "foo bars") == "bars" and Str.matchAll(r"f(\w*)", "foo faa") == ["oo", "aa"]
-    assert Str.toBase64("Piravel") == "UGlyYXZlbA==" and Str.excerpt("This is my name", "my", {"radius": 3}) == "...is my na..."
+    assert Str.toBase64("Venom") == "VmVub20=" and Str.excerpt("This is my name", "my", {"radius": 3}) == "...is my na..."
 
-    fluent = Str.of("  Hello World  ").trim().lower().replace("world", "piravel").append("!").ucfirst()
-    assert str(fluent) == "Hello piravel!" and fluent.startsWith("Hello") and fluent.length() == 14
+    fluent = Str.of("  Hello World  ").trim().lower().replace("world", "venom").append("!").ucfirst()
+    assert str(fluent) == "Hello venom!" and fluent.startsWith("Hello") and fluent.length() == 12
     assert Str.of("a,b,c").explode(",") == ["a", "b", "c"] and Str.of("user@example.com").after("@").before(".").toString() == "example"
     assert Str.of("").whenEmpty(lambda text: text.append("empty")).exactly("empty") and Str.of("42").toInteger() == 42
     assert Str.of("/var/www/index.html").basename().toString() == "index.html" and Str.of("snake_case").studly() == "SnakeCase"
@@ -125,7 +125,7 @@ def test_translations_from_lang_files(project):
                                           "'minutes': ':count minute|:count minutes', 'nested': {'deep': 'Found it'}}\n")
     write(project, "lang/fr/messages.py", "translations = {'welcome': 'Bienvenue, :Name !'}\n")
     write(project, "lang/fr.json", '{"I love programming.": "J\'adore programmer."}\n')
-    write(project, "resources/views/greeting.blade.html", "<p>{{ __('messages.welcome', {'name': name}) }}</p>")
+    write(project, "resources/views/greeting.fang.html", "<p>{{ __('messages.welcome', {'name': name}) }}</p>")
     app = Application(project).boot()
 
     assert __("messages.welcome", {"name": "ada"}) == "Welcome, ada!" and __("messages.nested.deep") == "Found it"
@@ -139,7 +139,7 @@ def test_translations_from_lang_files(project):
     assert __("I love programming.") == "J'adore programmer." and __("messages.nested.deep") == "Found it"  # falls back to en
     assert __("messages.welcome", {"name": "Ada"}, "en") == "Welcome, Ada!"
 
-    from piravel import view
+    from venom import view
 
     assert "Bienvenue, Ada !" in view("greeting", {"name": "Ada"}).render()
     Lang.handleMissingKeysUsing(lambda key, locale, fallback: f"[{key}]")

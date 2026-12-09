@@ -1,7 +1,0 @@
-from piravel import Dispatchable
-
-
-class {{ class }}(Dispatchable):
-    def __init__(this):
-        """Whatever the listeners need travels on the event: this.order = order."""
-        pass

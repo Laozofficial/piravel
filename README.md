@@ -1,11 +1,11 @@
-# Piravel
+# Venom
 
 Laravel for people who have never written Python.
 
-Piravel is an open-source Python web framework whose entire surface is modelled on
+Venom is an open-source Python web framework whose entire surface is modelled on
 Laravel: the same method names, the same validation rule strings, the same `make:`
-commands, the same Blade-style templates, the same resource controllers. If you know
-Laravel, you can read a Piravel project on day one. If you know neither, Piravel is
+commands, the same Fang-style templates, the same resource controllers. If you know
+Laravel, you can read a Venom project on day one. If you know neither, Venom is
 designed to be the first Python you ever write.
 
 > Status: pre-alpha. The design is settled; the code is just getting started.
@@ -14,7 +14,7 @@ designed to be the first Python you ever write.
 ## The idea in one file
 
 ```python
-from piravel import Controller, ctx
+from venom import Controller, ctx
 from app.models import Post
 from app.resources import PostResource
 
@@ -37,11 +37,11 @@ A Laravel developer relearns exactly one rule: `public function name()` becomes
 
 ## What makes it different
 
-- **One obvious default.** A new project comes with SnakeORM and Blade, so there is nothing to
-  choose. Blade is the template engine. SnakeORM is a package of its own that the core reaches
+- **One obvious default.** A new project comes with VenomORM and Fang, so there is nothing to
+  choose. Fang is the template engine. VenomORM is a package of its own that the core reaches
   through a small contract, so another ORM can take its place ([docs/design.md](docs/design.md),
-  section 16); the `make:model`-style generators write SnakeORM code and need it installed.
-- **Generators write the first version of everything.** `piravel make:model Post --all`
+  section 16); the `make:model`-style generators write VenomORM code and need it installed.
+- **Generators write the first version of everything.** `venom make:model Post --all`
   produces a model, migration, controller, requests, resource and policy that already work.
 - **Declarative where Python would be verbose.** Models and create-migrations have no
   `def` and no `this`. Relationships, scopes and columns are declarations.
@@ -54,36 +54,36 @@ A Laravel developer relearns exactly one rule: `public function name()` becomes
 ## Quick start
 
 ```
-pip install "piravel[snakeorm]"
-piravel new blog
+pip install "venom-framework[venomorm]"
+venom new blog
 cd blog
-piravel serve
+venom serve
 ```
 
-`piravel new` asks which database the app will use (SQLite, MySQL, MariaDB or PostgreSQL),
+`venom new` asks which database the app will use (SQLite, MySQL, MariaDB or PostgreSQL),
 writes the matching `.env`, and installs the driver for it along with the framework.
 Pass `--database=mysql` to skip the question. SQLite needs nothing extra. On an existing
 install, the driver comes from an extra:
 
 ```
-pip install piravel[mysql]      # or piravel[mariadb], piravel[pgsql], piravel[all]; each brings SnakeORM
+pip install venom-framework[mysql]      # or venom[mariadb], venom[pgsql], venom[all]; each brings VenomORM
 ```
 
 Until the first PyPI release, install the packages from GitHub:
 
 ```
-pip install "git+https://github.com/Laozofficial/piravel-console" "git+https://github.com/Laozofficial/snakeorm" "git+https://github.com/Laozofficial/piravel-blade" "git+https://github.com/Laozofficial/piravel-auth" "git+https://github.com/Laozofficial/piravel-validation" "git+https://github.com/Laozofficial/piravel"
+pip install "git+https://github.com/Laozofficial/venom-console" "git+https://github.com/Laozofficial/venom-orm" "git+https://github.com/Laozofficial/venom-fang" "git+https://github.com/Laozofficial/venom-auth" "git+https://github.com/Laozofficial/venom-validator" "git+https://github.com/Laozofficial/venom"
 ```
 
 ## What works today
 
 ```
-piravel new blog            # project skeleton, virtual environment, git init
+venom new blog            # project skeleton, virtual environment, git init
 cd blog
-piravel make:model Post --all
-piravel route:list
-piravel serve               # http://127.0.0.1:8000, reloads on change
-piravel tinker              # a Python prompt with your models loaded
+venom make:model Post --all
+venom route:list
+venom serve               # http://127.0.0.1:8000, reloads on change
+venom tinker              # a Python prompt with your models loaded
 ```
 
 - Routing: `Route.get/post/put/patch/delete/any/match`, `resource`, `apiResource` with
@@ -92,23 +92,23 @@ piravel tinker              # a Python prompt with your models loaded
 - Responses: return a dict for JSON, a string for HTML, `response().json()`, `redirect().route()`.
 - Generators: `make:model`, `make:controller` (`--api`, `--resource`, `--model`), `make:migration`,
   `make:request`, `make:resource`, `make:policy`, `make:middleware`, `make:command`, `make:view`.
-- Blade, from [piravel-blade](https://github.com/Laozofficial/piravel-blade): `@extends`,
+- Fang, from [venom-fang](https://github.com/Laozofficial/venom-fang): `@extends`,
   `@section`, `@include`, `@foreach` with `$loop`, `<x-component>` tags with slots and
-  `@props`, `@push`/`@stack`, custom `Blade.directive()`; errors name the view and line;
+  `@props`, `@push`/`@stack`, custom `Fang.directive()`; errors name the view and line;
   `make:component`, `view:clear`, `view:cache`.
-- The database layer, from [SnakeORM](https://github.com/Laozofficial/snakeorm), imported by its own
-  name: `from snakeorm import Model, HasMany`. `Model` with fillable, casts, scopes, accessors, soft
+- The database layer, from [VenomORM](https://github.com/Laozofficial/venom-orm), imported by its own
+  name: `from venomorm import Model, HasMany`. `Model` with fillable, casts, scopes, accessors, soft
   deletes and events; every Eloquent relationship (one to one, one to many, many to many, has one and
   has many through, polymorphic, `latestOfMany`) with eager loading; `DB`, `Schema`, declarative
   migrations, seeders and factories; route model binding (`def show(this, post: Post)` loads the
   Post or answers 404); `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh`,
-  `migrate:fresh`, `migrate:status`, `db:seed`. Installing snakeorm is enough: its service provider
+  `migrate:fresh`, `migrate:status`, `db:seed`. Installing venomorm is enough: its service provider
   is discovered, as Laravel discovers a package's providers.
 
 - Sessions and cookies: file, cookie, database and array drivers, flash data, `old()`, CSRF
   protection in the `web` group (`@csrf`, `X-CSRF-TOKEN`, 419 on a mismatch, skipped when
   `APP_ENV=testing`), a middleware pipeline with groups and aliases, `abort()`.
-- Authentication, from [piravel-auth](https://github.com/Laozofficial/piravel-auth): `Auth.attempt`,
+- Authentication, from [venom-auth](https://github.com/Laozofficial/venom-auth): `Auth.attempt`,
   `Auth.user`, remember-me, `Hash`, `Gate` and policies, password resets, the `auth`, `guest`,
   `verified`, `can`, `ability` and `scope` middleware; guard drivers for sessions, API tokens
   (Sanctum: `createToken`, abilities), JWT (HS and RS, blacklists, JWKS), an OAuth2 server
@@ -119,11 +119,11 @@ piravel tinker              # a Python prompt with your models loaded
   Cognito). `make:auth` scaffolds login, registration and password reset with views;
   `install:api`, `passport:install`, `passport:client`, `key:generate`, `session:table`.
 
-- Validation, from [piravel-validation](https://github.com/Laozofficial/piravel-validation):
+- Validation, from [venom-validator](https://github.com/Laozofficial/venom-validator):
   `request.validate({'title': 'required|string|max:255'})` with every Laravel rule, nested and
   wildcard fields, `Rule.in_`, `Rule.unique('users').ignore(user)`, `Password.min(8).mixedCase()`,
   custom rule classes and closures, `make:request` form requests validated before the action
-  runs, `$errors` and `@error` in Blade, `old()`; invalid input answers 422 JSON to API clients
+  runs, `$errors` and `@error` in Fang, `old()`; invalid input answers 422 JSON to API clients
   and redirects back with the errors and old input otherwise; multipart uploads as
   `request.file('avatar')` with `image`, `mimes` and `dimensions` rules.
 
@@ -138,7 +138,7 @@ piravel tinker              # a Python prompt with your models loaded
   `assertSent`, `assertQueued`, `assertNothingSent` and the mailable's own `assertSeeInHtml`,
   `assertHasTo`; `make:mail --markdown`, `mail:publish`; `Mail.queue()` and `later()` go through the queue.
 
-Everything below lives in the core, `from piravel import ...`:
+Everything below lives in the core, `from venom import ...`:
 
 - Logging: the `Log` facade with Laravel's channel drivers (single, daily, stack, stderr, stdout,
   syslog, array, null, custom), context, and every unhandled exception reported.
@@ -166,11 +166,11 @@ Everything below lives in the core, `from piravel import ...`:
   in Laravel's paginated JSON shape; models, collections and dates returned from a route become JSON.
 - Errors that teach: with `APP_DEBUG` on, an unhandled exception renders a page that explains the
   mistake in plain English, suggests the fix and the command to run, and shows your own code with
-  the framework's frames folded away. `piravel tinker` opens a Python prompt inside the app.
+  the framework's frames folded away. `venom tinker` opens a Python prompt inside the app.
 
 ## Deploying, including shared hosting
 
-`piravel serve` runs the app on uvicorn for development. In production any of these work, and a new
+`venom serve` runs the app on uvicorn for development. In production any of these work, and a new
 project already contains the files the first three need:
 
 | Where | Entry point | How |
@@ -178,7 +178,7 @@ project already contains the files the first three need:
 | A VPS or container | `public/index.py`, `app` (ASGI) | `uvicorn public.index:app --workers 4` behind nginx or Apache |
 | cPanel "Setup Python App", Plesk, Apache with Passenger | `passenger_wsgi.py` | Point the Python app at the project folder; Passenger finds the file itself |
 | Apache with mod_wsgi | `public/index.py`, `application` (WSGI) | `WSGIScriptAlias / /path/to/project/public/index.py` |
-| Plain Apache, CGI only (the cheapest shared hosting) | `public/index.cgi` + `public/.htaccess` | Run `piravel install:apache` on the server, then point the domain at `public/` (or add `--root` for a `.htaccess` that forwards into it) |
+| Plain Apache, CGI only (the cheapest shared hosting) | `public/index.cgi` + `public/.htaccess` | Run `venom install:apache` on the server, then point the domain at `public/` (or add `--root` for a `.htaccess` that forwards into it) |
 
 Every one of them serves the same app: `Application.wsgi()` wraps the ASGI app for WSGI servers, and
 CGI requests get their paths rebuilt from the request URL so the router sees `/posts/1`, not
@@ -186,7 +186,7 @@ CGI requests get their paths rebuilt from the request URL so the router sees `/p
 
 ## Project layout
 
-`piravel new` produces Laravel's folder structure file for file, with `.py` where Laravel
+`venom new` produces Laravel's folder structure file for file, with `.py` where Laravel
 has `.php`: `app/Http/Controllers`, `app/Http/Middleware`, `app/Http/Requests`,
 `app/Http/Resources`, `app/Models`, `app/Policies`, `app/Providers`, `app/Console/Commands`,
 `bootstrap/app.py` and `bootstrap/providers.py`, `config/*.py` (each defines a dict named
@@ -197,29 +197,29 @@ has `.php`: `app/Http/Controllers`, `app/Http/Middleware`, `app/Http/Requests`,
 
 ## Repositories
 
-Piravel is split the way Laravel is, one repository per layer. The framework depends on
-the libraries; none of them needs the framework (SnakeORM's `snakeorm.piravel` bridge is the one
-part that imports it, and only inside a Piravel app).
+Venom is split the way Laravel is, one repository per layer. The framework depends on
+the libraries; none of them needs the framework (VenomORM's `venomorm.venom` bridge is the one
+part that imports it, and only inside a Venom app).
 
 | Repository | What it owns |
 |---|---|
-| [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, sessions, mail, events, cache, queues, storage, notifications, scheduling, the HTTP client, resources, and its own commands |
-| [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
-| [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM, the default ORM: the Eloquent layer, query builder, schema builder, migrations, seeders, factories, the `migrate` and `db:seed` commands, and the provider that connects it to Piravel |
-| [piravel-blade](https://github.com/Laozofficial/piravel-blade) | the Blade compiler and renderer |
-| [piravel-auth](https://github.com/Laozofficial/piravel-auth) | every way an app logs people in: sessions, tokens, JWT, OAuth2, social login, hosted providers |
-| [piravel-validation](https://github.com/Laozofficial/piravel-validation) | Laravel's validator: the rules, Rule and Password builders, MessageBag, file rules |
+| [venom](https://github.com/Laozofficial/venom) | the framework: routing, `ctx`, controllers, sessions, mail, events, cache, queues, storage, notifications, scheduling, the HTTP client, resources, and its own commands |
+| [venom-console](https://github.com/Laozofficial/venom-console) | the command framework and the `venom` executable, including `venom new` |
+| [venomorm](https://github.com/Laozofficial/venom-orm) | VenomORM, the default ORM: the Eloquent layer, query builder, schema builder, migrations, seeders, factories, the `migrate` and `db:seed` commands, and the provider that connects it to Venom |
+| [venom-fang](https://github.com/Laozofficial/venom-fang) | the Fang compiler and renderer |
+| [venom-auth](https://github.com/Laozofficial/venom-auth) | every way an app logs people in: sessions, tokens, JWT, OAuth2, social login, hosted providers |
+| [venom-validator](https://github.com/Laozofficial/venom-validator) | Laravel's validator: the rules, Rule and Password builders, MessageBag, file rules |
 
-Packages add commands by declaring them in the `piravel.commands` entry point group, and service
-providers in the `piravel.providers` group: Piravel loads those before the ones in
-`bootstrap/providers.py`, and `dontDiscover = ['snakeorm']` there turns one off.
+Packages add commands by declaring them in the `venom.commands` entry point group, and service
+providers in the `venom.providers` group: Venom loads those before the ones in
+`bootstrap/providers.py`, and `dontDiscover = ['venomorm']` there turns one off.
 
 ### Raw SQL, with or without an ORM
 
-`from piravel import DB` runs SQL on the database in `config/database.py`, even with no ORM installed:
+`from venom import DB` runs SQL on the database in `config/database.py`, even with no ORM installed:
 
 ```python
-from piravel import DB
+from venom import DB
 
 users = DB.select('select * from users where active = ?', [1])     # a list of dicts
 DB.insert('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.com'])
@@ -229,19 +229,19 @@ with DB.transaction():
 ```
 
 `?` is the placeholder on every driver. SQLite needs nothing installed; MySQL and MariaDB need
-PyMySQL, PostgreSQL psycopg. When SnakeORM is installed, `DB` uses SnakeORM's own connection, so raw
+PyMySQL, PostgreSQL psycopg. When VenomORM is installed, `DB` uses VenomORM's own connection, so raw
 SQL and models share one connection and `DB.table('users')` works too.
 
 ### Using another ORM
 
 The core never imports an ORM. Cache, sessions, queues, notifications and the `exists`/`unique`
-rules reach the database through `piravel.database.Database`; route model binding works for any
+rules reach the database through `venom.database.Database`; route model binding works for any
 class with a `resolveRouteBinding(value, field=None)` class method; and RefreshDatabase asks the
 registered refresher. A provider for another ORM fills in those seams:
 
 ```python
-from piravel.database import Database
-from piravel.http.exceptions import NotFound
+from venom.database import Database
+from venom.http.exceptions import NotFound
 
 
 class MyOrmServiceProvider:
@@ -256,15 +256,15 @@ class MyOrmServiceProvider:
         pass
 ```
 
-List it in `bootstrap/providers.py` and add `dontDiscover = ['snakeorm']` (or uninstall snakeorm).
+List it in `bootstrap/providers.py` and add `dontDiscover = ['venomorm']` (or uninstall venomorm).
 The generators that write ORM code (`make:model`, `make:migration`, `make:seeder`, `make:factory`,
-`make:auth` and the `*:table` migrations) then refuse to run, since they only write SnakeORM code
+`make:auth` and the `*:table` migrations) then refuse to run, since they only write VenomORM code
 for now; `make:controller` and the other generators keep working. A project's
 own commands, the closures in `routes/console.py` and the classes in `app/Console/Commands`,
 register themselves when the console starts inside the project.
 
 ## Contributing
 
-Piravel is MIT licensed, the same license Laravel uses. See
+Venom is MIT licensed, the same license Laravel uses. See
 [CONTRIBUTING.md](CONTRIBUTING.md). Read `docs/design.md` before proposing an API:
 familiarity with Laravel beats Python idiom in every tie-break.

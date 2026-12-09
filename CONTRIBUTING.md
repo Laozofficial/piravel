@@ -1,8 +1,8 @@
-# Contributing to Piravel
+# Contributing to Venom
 
 ## The one rule
 
-When a Laravel way and a Pythonic way disagree, Piravel does it the Laravel way,
+When a Laravel way and a Pythonic way disagree, Venom does it the Laravel way,
 unless Python makes it impossible. The target user has never written Python and
 should never have to notice they are.
 
@@ -23,8 +23,8 @@ should never have to notice they are.
 ## Development
 
 ```
-git clone https://github.com/Laozofficial/piravel
-cd piravel
+git clone https://github.com/Laozofficial/venom
+cd venom
 pip install -e ".[dev]"
 pytest
 ```

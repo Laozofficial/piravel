@@ -1,0 +1,24 @@
+from venom import Policy, public
+from app.Models import User{{ modelImport }}
+
+
+class {{ class }}(Policy):
+    @public
+    def viewAny(this, user: User):
+        return True
+
+    @public
+    def view(this, user: User, {{ modelVariable }}{{ modelHint }}):
+        return True
+
+    @public
+    def create(this, user: User):
+        return True
+
+    @public
+    def update(this, user: User, {{ modelVariable }}{{ modelHint }}):
+        return user.id == {{ modelVariable }}.user_id
+
+    @public
+    def delete(this, user: User, {{ modelVariable }}{{ modelHint }}):
+        return user.id == {{ modelVariable }}.user_id

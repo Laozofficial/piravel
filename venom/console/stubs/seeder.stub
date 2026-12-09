@@ -1,0 +1,9 @@
+from venom import public
+from venomorm import Seeder
+
+
+class {{ class }}(Seeder):
+    @public
+    def run(this):
+        """Run the database seeds."""
+        pass

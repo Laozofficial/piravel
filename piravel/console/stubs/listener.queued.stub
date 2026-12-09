@@ -1,8 +1,0 @@
-from piravel import ShouldQueue, public
-{{ eventImport }}
-
-class {{ class }}(ShouldQueue):
-    @public
-    def handle(this, event{{ eventHint }}):
-        """Handle the event, on the queue."""
-        pass
