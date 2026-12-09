@@ -33,7 +33,7 @@ def _shareHelpers() -> None:
 
     Fang.share({name: getattr(helpers, name) for name in (
         "session", "auth", "old", "csrf_token", "csrf_field", "method_field", "route", "url",
-        "class_basename")})
+        "asset", "class_basename", "blank", "filled", "optional")})
     Fang.share("config", config)
     from venom.translation import __, trans, trans_choice
 

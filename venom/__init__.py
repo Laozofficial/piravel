@@ -65,6 +65,29 @@ from venom.support.config import config
 from venom.support.decorators import private, protected, public
 from venom.support.env import env
 from venom.support.helpers import (
+    app,
+    app_path,
+    asset,
+    base_path,
+    blank,
+    config_path,
+    database_path,
+    filled,
+    info,
+    lang_path,
+    logger,
+    optional,
+    public_path,
+    report,
+    request,
+    rescue,
+    resource_path,
+    retry,
+    storage_path,
+    tap,
+    to_route,
+    value,
+    with_,
     auth,
     back,
     bcrypt,
@@ -112,7 +135,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module 'venom' has no attribute {name!r}")
 
 
-__version__ = "0.0.2"
+__version__ = "0.0.3"
 
 __all__ = [
     "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
@@ -197,5 +220,28 @@ __all__ = [
     "session",
     "throw",
     "url",
+    "app",
+    "app_path",
+    "asset",
+    "base_path",
+    "blank",
+    "config_path",
+    "database_path",
+    "filled",
+    "info",
+    "lang_path",
+    "logger",
+    "optional",
+    "public_path",
+    "report",
+    "request",
+    "rescue",
+    "resource_path",
+    "retry",
+    "storage_path",
+    "tap",
+    "to_route",
+    "value",
+    "with_",
     "view",
 ]
