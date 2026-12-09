@@ -1,4 +1,4 @@
-"""Carbon: dates the Laravel way, on top of datetime.
+"""Carbon: Venom's own date and time class, written in Python on top of datetime. No outside package.
 
     now()                                  # Carbon, in the app timezone
     now().addDays(7).startOfDay()
@@ -728,19 +728,398 @@ class Carbon(dt.datetime):
     def __repr__(this) -> str:
         return f"Carbon({this.toDateTimeString()} {this.timezoneName})"
 
-    def __getattr__(this, name: str) -> Any:
-        """addDays / subWeeks / addMonth and the rest, built from add() and sub()."""
-        match = re.fullmatch(r"(add|sub)(Second|Minute|Hour|Day|Week|Month|Quarter|Year|Decade|Century|Millisecond|Microsecond)(s?)", name)
-        if match:
-            direction, unit, pluralSuffix = match.groups()
-            if pluralSuffix:
-                return lambda amount=1: (this.add if direction == "add" else this.sub)(amount, unit)
-            return lambda: (this.add if direction == "add" else this.sub)(1, unit)
-        match = re.fullmatch(r"(add|sub)(Month|Year)s?WithOverflow", name)
-        if match:
-            direction, unit = match.groups()
-            return lambda amount=1: (this.add if direction == "add" else this.sub)(amount, unit)
-        raise AttributeError(f"Carbon has no attribute {name}")
+    # Adding and subtracting, one method per unit so editors can list them ----------------------------
+
+    def addSeconds(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "second")
+
+    def addSecond(this) -> "Carbon":
+        return this.add(1, "second")
+
+    def subSeconds(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "second")
+
+    def subSecond(this) -> "Carbon":
+        return this.sub(1, "second")
+
+    def addMinutes(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "minute")
+
+    def addMinute(this) -> "Carbon":
+        return this.add(1, "minute")
+
+    def subMinutes(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "minute")
+
+    def subMinute(this) -> "Carbon":
+        return this.sub(1, "minute")
+
+    def addHours(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "hour")
+
+    def addHour(this) -> "Carbon":
+        return this.add(1, "hour")
+
+    def subHours(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "hour")
+
+    def subHour(this) -> "Carbon":
+        return this.sub(1, "hour")
+
+    def addDays(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "day")
+
+    def addDay(this) -> "Carbon":
+        return this.add(1, "day")
+
+    def subDays(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "day")
+
+    def subDay(this) -> "Carbon":
+        return this.sub(1, "day")
+
+    def addWeeks(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "week")
+
+    def addWeek(this) -> "Carbon":
+        return this.add(1, "week")
+
+    def subWeeks(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "week")
+
+    def subWeek(this) -> "Carbon":
+        return this.sub(1, "week")
+
+    def addMonths(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "month")
+
+    def addMonth(this) -> "Carbon":
+        return this.add(1, "month")
+
+    def subMonths(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "month")
+
+    def subMonth(this) -> "Carbon":
+        return this.sub(1, "month")
+
+    def addQuarters(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "quarter")
+
+    def addQuarter(this) -> "Carbon":
+        return this.add(1, "quarter")
+
+    def subQuarters(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "quarter")
+
+    def subQuarter(this) -> "Carbon":
+        return this.sub(1, "quarter")
+
+    def addYears(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "year")
+
+    def addYear(this) -> "Carbon":
+        return this.add(1, "year")
+
+    def subYears(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "year")
+
+    def subYear(this) -> "Carbon":
+        return this.sub(1, "year")
+
+    def addDecades(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "decade")
+
+    def addDecade(this) -> "Carbon":
+        return this.add(1, "decade")
+
+    def subDecades(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "decade")
+
+    def subDecade(this) -> "Carbon":
+        return this.sub(1, "decade")
+
+    def addCenturies(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "century")
+
+    def addCentury(this) -> "Carbon":
+        return this.add(1, "century")
+
+    def subCenturies(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "century")
+
+    def subCentury(this) -> "Carbon":
+        return this.sub(1, "century")
+
+    def addMilliseconds(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "millisecond")
+
+    def addMillisecond(this) -> "Carbon":
+        return this.add(1, "millisecond")
+
+    def subMilliseconds(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "millisecond")
+
+    def subMillisecond(this) -> "Carbon":
+        return this.sub(1, "millisecond")
+
+    def addMicroseconds(this, amount: int | float = 1) -> "Carbon":
+        return this.add(amount, "microsecond")
+
+    def addMicrosecond(this) -> "Carbon":
+        return this.add(1, "microsecond")
+
+    def subMicroseconds(this, amount: int | float = 1) -> "Carbon":
+        return this.sub(amount, "microsecond")
+
+    def subMicrosecond(this) -> "Carbon":
+        return this.sub(1, "microsecond")
+
+    def addMonthsWithOverflow(this, amount: int = 1) -> "Carbon":
+        return this.add(amount, "month")
+
+    def subMonthsWithOverflow(this, amount: int = 1) -> "Carbon":
+        return this.sub(amount, "month")
+
+    def addYearsWithOverflow(this, amount: int = 1) -> "Carbon":
+        return this.add(amount, "year")
+
+    def subYearsWithOverflow(this, amount: int = 1) -> "Carbon":
+        return this.sub(amount, "year")
+
+    def addYearsNoOverflow(this, years: int = 1) -> "Carbon":
+        return this._addMonths(years * 12, overflow=False)
+
+    def subYearsNoOverflow(this, years: int = 1) -> "Carbon":
+        return this._addMonths(-years * 12, overflow=False)
+
+    def addWeekdays(this, days: int = 1) -> "Carbon":
+        """Move by working days, skipping Saturdays and Sundays."""
+        step = 1 if days >= 0 else -1
+        moment = this
+        remaining = abs(days)
+        while remaining:
+            moment = moment.add(step, "day")
+            if moment.isWeekday():
+                remaining -= 1
+        return moment
+
+    def subWeekdays(this, days: int = 1) -> "Carbon":
+        return this.addWeekdays(-days)
+
+    def addWeekday(this) -> "Carbon":
+        return this.addWeekdays(1)
+
+    def subWeekday(this) -> "Carbon":
+        return this.addWeekdays(-1)
+
+    # More starts and ends ------------------------------------------------------------------------------
+
+    def endOfSecond(this) -> "Carbon":
+        return Carbon.fromDateTime(this.replace(microsecond=999999))
+
+    def endOfMinute(this) -> "Carbon":
+        return Carbon.fromDateTime(this.replace(second=59, microsecond=999999))
+
+    def endOfHour(this) -> "Carbon":
+        return Carbon.fromDateTime(this.replace(minute=59, second=59, microsecond=999999))
+
+    def firstOfQuarter(this, dayOfWeek: int | None = None) -> "Carbon":
+        return this.startOfQuarter().firstOfMonth(dayOfWeek)
+
+    def lastOfQuarter(this, dayOfWeek: int | None = None) -> "Carbon":
+        return this.endOfQuarter().lastOfMonth(dayOfWeek)
+
+    def firstOfYear(this, dayOfWeek: int | None = None) -> "Carbon":
+        return this.startOfYear().firstOfMonth(dayOfWeek)
+
+    def lastOfYear(this, dayOfWeek: int | None = None) -> "Carbon":
+        return this.endOfYear().lastOfMonth(dayOfWeek)
+
+    def nthOfMonth(this, nth: int, dayOfWeek: int) -> "Carbon | None":
+        """The nth given weekday of the month, or None when the month has no such day:
+        now().nthOfMonth(2, TUESDAY) is the second Tuesday."""
+        moment = this.firstOfMonth(dayOfWeek).addWeeks(nth - 1)
+        return moment if moment.month == this.month else None
+
+    def nthOfQuarter(this, nth: int, dayOfWeek: int) -> "Carbon | None":
+        start = this.startOfQuarter()
+        moment = start.firstOfMonth(dayOfWeek).addWeeks(nth - 1)
+        return moment if moment.quarter == this.quarter and moment.year == this.year else None
+
+    def nthOfYear(this, nth: int, dayOfWeek: int) -> "Carbon | None":
+        moment = this.firstOfYear(dayOfWeek).addWeeks(nth - 1)
+        return moment if moment.year == this.year else None
+
+    # Rounding -------------------------------------------------------------------------------------------
+
+    def floorUnit(this, unit: str) -> "Carbon":
+        """The start of the unit the moment is in: floorUnit('hour') is startOfHour()."""
+        return this.startOf(unit)
+
+    def ceilUnit(this, unit: str) -> "Carbon":
+        """The start of the next unit, unless the moment is already at the start of one."""
+        floor = this.startOf(unit)
+        return floor if floor == this else floor.add(1, unit)
+
+    def roundUnit(this, unit: str) -> "Carbon":
+        """The nearer of floorUnit and ceilUnit; a tie rounds up."""
+        floor = this.startOf(unit)
+        ceiling = floor.add(1, unit)
+        return floor if (this - floor) < (ceiling - this) else ceiling
+
+    def floorDay(this) -> "Carbon":
+        return this.floorUnit("day")
+
+    def ceilDay(this) -> "Carbon":
+        return this.ceilUnit("day")
+
+    def roundDay(this) -> "Carbon":
+        return this.roundUnit("day")
+
+    def floorHour(this) -> "Carbon":
+        return this.floorUnit("hour")
+
+    def ceilHour(this) -> "Carbon":
+        return this.ceilUnit("hour")
+
+    def roundHour(this) -> "Carbon":
+        return this.roundUnit("hour")
+
+    def floorMinute(this) -> "Carbon":
+        return this.floorUnit("minute")
+
+    def ceilMinute(this) -> "Carbon":
+        return this.ceilUnit("minute")
+
+    def roundMinute(this) -> "Carbon":
+        return this.roundUnit("minute")
+
+    def average(this, other: Any = None) -> "Carbon":
+        """The moment halfway between this one and another (now by default)."""
+        candidate = this._other(other if other is not None else Carbon.now(this.tzinfo))
+        return Carbon.fromDateTime(dt.datetime.__add__(this, (candidate - this) / 2))
+
+    # More comparisons -----------------------------------------------------------------------------------
+
+    def notEqualTo(this, other: Any) -> bool:
+        return this.ne(other)
+
+    def greaterThanOrEqualTo(this, other: Any) -> bool:
+        return this.gte(other)
+
+    def lessThanOrEqualTo(this, other: Any) -> bool:
+        return this.lte(other)
+
+    def betweenIncluded(this, start: Any, end: Any) -> bool:
+        return this.between(start, end, True)
+
+    def betweenExcluded(this, start: Any, end: Any) -> bool:
+        return this.between(start, end, False)
+
+    def isSameWeek(this, other: Any) -> bool:
+        return this.startOfWeek() == this._other(other).setTimezone(this.tzinfo).startOfWeek()
+
+    def isSameQuarter(this, other: Any, ofSameYear: bool = True) -> bool:
+        candidate = this._other(other)
+        return this.quarter == candidate.quarter and (not ofSameYear or this.year == candidate.year)
+
+    def isCurrentDay(this) -> bool:
+        return this.isToday()
+
+    def isCurrentWeek(this) -> bool:
+        return this.isSameWeek(Carbon.now(this.tzinfo))
+
+    def isCurrentHour(this) -> bool:
+        return this.isSameHour(Carbon.now(this.tzinfo))
+
+    def isCurrentMinute(this) -> bool:
+        return this.isSameMinute(Carbon.now(this.tzinfo))
+
+    def isNextYear(this) -> bool:
+        return this.year == Carbon.now(this.tzinfo).year + 1
+
+    def isLastYear(this) -> bool:
+        return this.year == Carbon.now(this.tzinfo).year - 1
+
+    def isMidnight(this) -> bool:
+        return (this.hour, this.minute, this.second, this.microsecond) == (0, 0, 0, 0)
+
+    def isNoon(this) -> bool:
+        return (this.hour, this.minute, this.second, this.microsecond) == (12, 0, 0, 0)
+
+    def isLastOfMonth(this) -> bool:
+        return this.day == this.daysInMonth
+
+    def isFirstOfMonth(this) -> bool:
+        return this.day == 1
+
+    # More differences -----------------------------------------------------------------------------------
+
+    def diffInWeekdays(this, other: Any = None, absolute: bool = True) -> int:
+        """Working days between the two moments, Saturdays and Sundays left out."""
+        return this._countDays(other, absolute, lambda moment: moment.isWeekday())
+
+    def diffInWeekendDays(this, other: Any = None, absolute: bool = True) -> int:
+        return this._countDays(other, absolute, lambda moment: moment.isWeekend())
+
+    def diffInDaysFiltered(this, callback: Callable[["Carbon"], bool], other: Any = None, absolute: bool = True) -> int:
+        """Days between the two moments for which the callback returns True."""
+        return this._countDays(other, absolute, callback)
+
+    def _countDays(this, other: Any, absolute: bool, keep: Callable[["Carbon"], bool]) -> int:
+        candidate = this._other(other if other is not None else Carbon.now(this.tzinfo))
+        start, end = (this, candidate) if candidate >= this else (candidate, this)
+        count = 0
+        moment = start.startOfDay()
+        last = end.startOfDay()
+        while moment < last:
+            if keep(moment):
+                count += 1
+            moment = moment.addDay()
+        return count if absolute or candidate >= this else -count
+
+    def ago(this, parts: int = 1, short: bool = False) -> str:
+        """Always relative to now: "3 hours ago" or "in 3 hours"."""
+        return this.diffForHumans(None, None, short, parts)
+
+    def fromNow(this, parts: int = 1, short: bool = False) -> str:
+        return this.diffForHumans(None, None, short, parts)
+
+    def longRelativeDiffForHumans(this, other: Any = None, parts: int = 1) -> str:
+        return this.diffForHumans(other, None, False, parts)
+
+    def shortRelativeDiffForHumans(this, other: Any = None, parts: int = 1) -> str:
+        return this.diffForHumans(other, None, True, parts)
+
+    # More setters and formats ---------------------------------------------------------------------------
+
+    def setDateTime(this, year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,
+                    microsecond: int = 0) -> "Carbon":
+        return Carbon.fromDateTime(this.replace(year=year, month=month, day=day, hour=hour, minute=minute,
+                                                second=second, microsecond=microsecond))
+
+    def timezone(this, tz: Any) -> "Carbon":
+        """The same moment in another timezone, like setTimezone."""
+        return this.setTimezone(tz)
+
+    def toRssString(this) -> str:
+        return this.format("D, d M Y H:i:s O")
+
+    def toW3cString(this) -> str:
+        return this.format(r"Y-m-d\TH:i:sP")
+
+    def toRfc7231String(this) -> str:
+        return this.utc().format("D, d M Y H:i:s") + " GMT"
+
+    @classmethod
+    def createMidnightDate(cls, year: int, month: int = 1, day: int = 1, tz: Any = None) -> "Carbon":
+        return cls.create(year, month, day, 0, 0, 0, tz)
+
+    @staticmethod
+    def getDays() -> list[str]:
+        """The day names, Sunday first, matching the SUNDAY..SATURDAY constants."""
+        return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
 
 
 _PHP_TO_STRFTIME = {"d": "%d", "D": "%a", "j": "%-d", "l": "%A", "N": "%u", "S": "", "w": "%w", "z": "%j", "W": "%V", "F": "%B", "m": "%m",

@@ -151,7 +151,7 @@ def back(fallback: str = "/", status: int = 302) -> Redirector:
 
 
 def _firstParam(uri: str) -> str | None:
-    import re
+    from venom.routing.route import parameterNames
 
-    match = re.search(r"\{(\w+)\}", uri)
-    return match.group(1) if match else None
+    names = parameterNames(uri)
+    return names[0] if names else None

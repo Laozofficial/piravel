@@ -15,6 +15,10 @@ from venom.http.exceptions import STATUS_TEXTS, HttpException
 
 def renderException(request: Any, error: Exception) -> Response | None:
     """A response for the known exceptions, None for anything else."""
+    from venom.support.helpers import DumpAndDie
+
+    if isinstance(error, DumpAndDie):
+        return error.render(request)
     if isinstance(error, AuthenticationException):
         if request.expectsJson() or not error.redirectTo:
             return JSONResponse({"message": str(error) or "Unauthenticated."}, status_code=401)
