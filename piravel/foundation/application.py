@@ -482,6 +482,12 @@ def _resolveAction(action: Any) -> tuple[Any, Any]:
                 f"{type(instance).__name__} has no action named \"{method}\". "
                 f"Add `def {method}(this, ...):` to the controller or fix the route.")
         return handler, instance
+    if isinstance(action, type) and "__call__" in vars(action):
+        # A single-action controller, like Laravel's __invoke: Route.get('/about', AboutController)
+        instance = _controllerInstances.get(action)
+        if instance is None:
+            instance = _controllerInstances[action] = action()
+        return instance.__call__, instance
     if callable(action):
         return action, None
     raise TypeError(f"Route action must be a callable, [Controller, 'method'] or 'module.Controller@method', got {action!r}.")

@@ -1,4 +1,3 @@
-from piravel import ctx, public
 from app.Http.Controllers.Controller import Controller
 
 

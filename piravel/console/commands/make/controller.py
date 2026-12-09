@@ -21,10 +21,12 @@ class MakeControllerCommand(GeneratorCommand):
         base = className[: -len("Controller")]
         param = snake(model) if model else snake(base)
         viewPrefix = plural(snake(model)) if model else plural(snake(base))
-        if this.option("api"):
+        if this.option("invokable"):
+            stub = "controller.invokable.stub"
+        elif this.option("api"):
             stub = "controller.api.stub"
         elif this.option("resource") or model:
             stub = "controller.resource.stub"
         else:
             stub = "controller.plain.stub"
-        return 0 if this.writeClass(className, stub, {"param": param, "viewPrefix": viewPrefix}) else 1
+        return 0 if this.writeClass(className, stub, {"param": param, "viewPrefix": viewPrefix, "viewName": snake(base)}) else 1
