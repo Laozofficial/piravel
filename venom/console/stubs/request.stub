@@ -1,0 +1,21 @@
+from venom import FormRequest, public
+
+
+class {{ class }}(FormRequest):
+    @public
+    def authorize(this):
+        """Decide whether the user may make this request."""
+        return True
+
+    @public
+    def rules(this):
+        """Validation rules, in Laravel's syntax: https://laravel.com/docs/validation#available-validation-rules"""
+        return {
+            # 'title': 'required|string|max:255',
+            # 'status': ['required', Rule.in_(['draft', 'published'])],
+        }
+
+    @public
+    def messages(this):
+        """Custom messages, keyed by field.rule or just rule."""
+        return {}

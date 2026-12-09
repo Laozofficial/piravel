@@ -1,0 +1,9 @@
+{{-- resources/views/components/{{ path }}.fang.html: use it as <x-{{ tag }}> --}}
+@props(['title' => null])
+
+<div {{ $attributes.merge({'class': '{{ className }}'}) }}>
+    @isset($title)
+        <h3>{{ $title }}</h3>
+    @endisset
+    {{ $slot }}
+</div>

@@ -4,7 +4,7 @@ import re
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 PNG_1x1 = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
            b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x01\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82")
@@ -28,7 +28,7 @@ def client(project, **options):
 
 
 def test_request_validate_redirects_back_with_errors_and_old_input(project):
-    write(project, "resources/views/form.blade.html", """
+    write(project, "resources/views/form.fang.html", """
 <form method="post">
   <input name="title" value="{{ old('title') }}">
   @error('title')<p class="error">{{ $message }}</p>@enderror
@@ -37,7 +37,7 @@ def test_request_validate_redirects_back_with_errors_and_old_input(project):
 </form>
 """)
     write(project, "routes/web.py", """
-from piravel import Route, view, ctx
+from venom import Route, view, ctx
 
 Route.get('/posts/create', lambda: view('form'))
 Route.post('/posts', lambda request: request.validate({'title': 'required|min:3', 'body': 'required'}))
@@ -59,7 +59,7 @@ Route.post('/posts', lambda request: request.validate({'title': 'required|min:3'
 
 def test_request_validate_answers_json_clients_with_422(project):
     write(project, "routes/api.py", """
-from piravel import Route
+from venom import Route
 
 Route.post('/posts', lambda request: request.validate({
     'title': 'required|string|max:10',
@@ -84,7 +84,7 @@ def test_form_requests_validate_and_authorize_before_the_action(project, console
     generated = (project / "app/Http/Requests/StorePostRequest.py").read_text(encoding="utf-8")
     assert "class StorePostRequest(FormRequest)" in generated
     write(project, "app/Http/Requests/StorePostRequest.py", """
-from piravel import FormRequest, Rule, public
+from venom import FormRequest, Rule, public
 
 
 class StorePostRequest(FormRequest):
@@ -110,7 +110,7 @@ class StorePostRequest(FormRequest):
         return {'status': 'publication status'}
 """)
     write(project, "routes/api.py", """
-from piravel import Route
+from venom import Route
 from app.Http.Requests import StorePostRequest
 
 def store(request: StorePostRequest):
@@ -140,7 +140,7 @@ config = {'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'd
     assert run(console, "make:auth", "--no-views")[0] == 0
     assert run(console, "migrate")[0] == 0
     write(project, "routes/api.py", """
-from piravel import Route, Rule, Hash
+from venom import Route, Rule, Hash
 from app.Models import User
 
 Route.post('/seed', lambda: {'id': User.create({'name': 'Ada', 'email': 'ada@example.com', 'password': Hash.make('secret-pass')}).id})
@@ -162,7 +162,7 @@ Route.post('/invites', lambda request: request.validate({'user_id': 'required|ex
 
 def test_uploaded_files_reach_the_file_rules(project):
     write(project, "routes/api.py", """
-from piravel import Route
+from venom import Route
 
 def upload(request):
     data = request.validate({'avatar': 'required|image|max:10|dimensions:max_width=4', 'name': 'required'})
@@ -185,7 +185,7 @@ Route.post('/upload', upload)
 
 def test_the_test_case_helpers_read_validation_errors(project):
     write(project, "routes/web.py", """
-from piravel import Route
+from venom import Route
 
 Route.get('/form', lambda: 'form')
 Route.post('/save', lambda request: request.validate({'name': 'required'}))
@@ -193,7 +193,7 @@ Route.post('/save', lambda request: request.validate({'name': 'required'}))
     write(project, "tests/__init__.py", "")
     write(project, "tests/Feature/__init__.py", "")
     write(project, "tests/Feature/SaveTest.py", """
-from piravel.testing import TestCase
+from venom.testing import TestCase
 
 
 class SaveTest(TestCase):
@@ -208,6 +208,6 @@ class SaveTest(TestCase):
     import sys
 
     completed = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/Feature/SaveTest.py"], cwd=project,
-                               capture_output=True, text=True, env={**os.environ, "PIRAVEL_BASE_PATH": str(project)})
+                               capture_output=True, text=True, env={**os.environ, "VENOM_BASE_PATH": str(project)})
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert re.search(r"1 passed", completed.stdout)

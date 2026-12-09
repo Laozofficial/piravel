@@ -1,0 +1,18 @@
+from venomorm import Migration, Schema
+
+
+class {{ class }}(Migration):
+    def up(this):
+        with Schema.create('cache') as table:
+            table.string('key').primary()
+            table.mediumText('value')
+            table.integer('expiration').nullable()
+
+        with Schema.create('cache_locks') as table:
+            table.string('key').primary()
+            table.string('owner')
+            table.integer('expiration')
+
+    def down(this):
+        Schema.dropIfExists('cache')
+        Schema.dropIfExists('cache_locks')

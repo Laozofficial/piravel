@@ -3,8 +3,8 @@ closure commands, schedule:run, schedule:list and schedule:test."""
 
 import datetime as dt
 
-from piravel.console.scheduling import CronExpression, Schedule, ScheduleManager
-from piravel.foundation.application import Application
+from venom.console.scheduling import CronExpression, Schedule, ScheduleManager
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -95,7 +95,7 @@ def test_hooks_output_and_mutexes(project, tmp_path):
 
 def test_console_routes_register_closure_commands_and_the_schedule(project, console):
     write(project, "routes/console.py", """
-from piravel import Artisan, Schedule
+from venom import Artisan, Schedule
 
 Artisan.command('inspire', lambda command: command.info('Keep calm and ship.'))
 
@@ -103,7 +103,7 @@ Schedule.command('inspire').everyMinute().name('inspiring')
 Schedule.call(lambda: open('ticks.txt', 'a').write('tick')).daily().name('nightly')
 Schedule.exec('echo hello').weekly().when(False)
 """)
-    from piravel.console.project import registerProjectCommands
+    from venom.console.project import registerProjectCommands
 
     app, stdout, stderr = console
     registerProjectCommands(app)

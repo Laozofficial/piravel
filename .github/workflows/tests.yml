@@ -18,6 +18,6 @@ jobs:
           python-version: ${{ matrix.python }}
       # The sibling packages come from their repositories until every release is on PyPI.
       - run: |
-          pip install "git+https://github.com/Laozofficial/piravel-console@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/snakeorm@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/piravel-blade@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/piravel-auth@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/piravel-validation@${{ github.base_ref || github.ref_name }}"
+          pip install "git+https://github.com/Laozofficial/venom-console@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/venom-orm@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/venom-fang@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/venom-auth@${{ github.base_ref || github.ref_name }}" "git+https://github.com/Laozofficial/venom-validator@${{ github.base_ref || github.ref_name }}"
           pip install -e ".[dev]"
       - run: pytest -q

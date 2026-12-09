@@ -1,9 +1,9 @@
 import unittest
 
-from piravel.testing import TestCase
+from venom.testing import TestCase
 
 ROUTES = """
-from piravel import Route, redirect
+from venom import Route, redirect
 
 Route.get('/', lambda: '<h1>Welcome</h1>')
 Route.get('/old', lambda: redirect('/'))
@@ -12,7 +12,7 @@ Route.post('/echo', lambda request: {'name': request.input('name')})
 
 
 def test_feature_testcase_runs_under_pytest(project):
-    """Exercises piravel.testing the way a generated tests/Feature/ExampleTest.py would."""
+    """Exercises venom.testing the way a generated tests/Feature/ExampleTest.py would."""
     (project / "routes" / "web.py").write_text(ROUTES, encoding="utf-8")
 
     class ExampleTest(TestCase):

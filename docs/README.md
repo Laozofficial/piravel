@@ -1,4 +1,4 @@
-# Piravel docs
+# Venom docs
 
 - [design.md](design.md): the decisions every API is checked against. Read first.
 

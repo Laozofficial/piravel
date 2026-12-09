@@ -1,0 +1,13 @@
+from venomorm import HasFactory, Model
+
+
+class {{ class }}(HasFactory, Model):
+    # The table name is derived from the class ({{ table }}). Override with: table = '{{ table }}'
+    fillable = []
+    casts = {}
+
+    # Relationships are class attributes that name the related model. Import the kind from venom:
+    # user     = BelongsTo('User')                  # {{ table }}.user_id points at users.id
+    # comments = HasMany('Comment')                 # comments has a column for this model's id
+    # tags     = BelongsToMany('Tag')               # through a pivot table such as post_tag
+    # images   = MorphMany('Image', 'imageable')    # images.imageable_type + images.imageable_id

@@ -5,7 +5,7 @@ import json
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -29,15 +29,15 @@ def useProject(project):
     write(project, "config/database.py", """
 config = {'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'database': 'database/database.sqlite'}}}
 """)
-    write(project, "config/mail.py", "config = {'default': 'array', 'mailers': {'array': {'transport': 'array'}}, 'from': {'address': 'hello@example.com', 'name': 'Piravel'}}\n")
+    write(project, "config/mail.py", "config = {'default': 'array', 'mailers': {'array': {'transport': 'array'}}, 'from': {'address': 'hello@example.com', 'name': 'Venom'}}\n")
     write(project, "config/queue.py", "config = {'default': 'database', 'connections': {'database': {'driver': 'database', 'table': 'jobs'}}, 'failed': {'driver': 'array'}}\n")
     write(project, "database/__init__.py", "")
     write(project, "database/migrations/__init__.py", "")
     write(project, "app/__init__.py", "")
     write(project, "app/Models/__init__.py", "")
     write(project, "app/Models/User.py", """
-from piravel import Notifiable
-from snakeorm import Model
+from venom import Notifiable
+from venomorm import Model
 
 class User(Model, Notifiable):
     table = 'users'
@@ -45,7 +45,7 @@ class User(Model, Notifiable):
 """)
     write(project, "app/Notifications/__init__.py", "")
     write(project, "app/Notifications/InvoicePaid.py", """
-from piravel import MailMessage, Notification, ShouldQueue
+from venom import MailMessage, Notification, ShouldQueue
 
 class InvoicePaid(Notification):
     def __init__(this, amount):
@@ -100,7 +100,7 @@ class Ping(Notification):
         return 'ping'
 """)
     write(project, "database/migrations/2024_01_01_000000_create_users_table.py", """
-from snakeorm import Migration, Schema
+from venomorm import Migration, Schema
 
 class CreateUsersTable(Migration):
     def up(this):
@@ -123,8 +123,8 @@ def test_notifications_reach_mail_and_database_channels(project, console):
     assert code == 0, err
     write(project, "routes/web.py", """
 import json
-from piravel import Mail, Notification, Route
-from snakeorm import DB
+from venom import Mail, Notification, Route
+from venomorm import DB
 from app.Models.User import User
 from app.Notifications.InvoicePaid import InvoicePaid, Ping, Queued, Quiet, SmsChannel, Welcome
 
@@ -162,7 +162,7 @@ Route.get('/go', go)
     code, out, err = run(console, "queue:work", "--queue=notifications", "--stop-when-empty")
     assert code == 0, err
     write(project, "routes/web.py", """
-from piravel import Route
+from venom import Route
 from app.Models.User import User
 Route.get('/rows', lambda: [[row.type.rsplit('.', 1)[-1], row.data] for row in User.find(1).notifications().get()])
 """)
@@ -173,7 +173,7 @@ Route.get('/rows', lambda: [[row.type.rsplit('.', 1)[-1], row.data] for row in U
 def test_custom_channels_and_the_fake(project):
     useProject(project)
     write(project, "routes/web.py", """
-from piravel import Notification, Route
+from venom import Notification, Route
 from app.Models.User import User
 from app.Notifications.InvoicePaid import InvoicePaid, Ping, SmsChannel, Welcome
 
@@ -231,4 +231,4 @@ def test_make_notification(project, console):
     assert code == 0, err
     source = (project / "app/Notifications/OrderShipped.py").read_text(encoding="utf-8")
     assert ".markdown('mail.orders.shipped')" in source and "Order Shipped" in source
-    assert (project / "resources/views/mail/orders/shipped.blade.html").exists()
+    assert (project / "resources/views/mail/orders/shipped.fang.html").exists()

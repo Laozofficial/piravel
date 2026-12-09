@@ -1,0 +1,26 @@
+from venom import env
+
+config = {
+    # file, cookie, database or array
+    'driver': env('SESSION_DRIVER', 'file'),
+
+    # Minutes a session may sit idle before it expires.
+    'lifetime': env('SESSION_LIFETIME', 120),
+    'expire_on_close': False,
+
+    # The file driver writes here; the database driver uses the `sessions` table (venom session:table).
+    'files': 'storage/framework/sessions',
+    'connection': env('SESSION_CONNECTION'),
+    'table': env('SESSION_TABLE', 'sessions'),
+
+    # One in `lottery[1]` requests sweeps `lottery[0]` ... expired sessions away.
+    'lottery': [2, 100],
+
+    # The cookie that carries the session id.
+    'cookie': env('SESSION_COOKIE'),
+    'path': '/',
+    'domain': env('SESSION_DOMAIN'),
+    'secure': env('SESSION_SECURE_COOKIE', False),
+    'http_only': True,
+    'same_site': 'lax',
+}

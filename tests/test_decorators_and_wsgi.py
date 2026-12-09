@@ -4,12 +4,12 @@ import io
 import sys
 from wsgiref.util import setup_testing_defaults
 
-from piravel.foundation.application import Application
-from piravel.foundation.wsgi import basePathFor, cgiEnvironment
+from venom.foundation.application import Application
+from venom.foundation.wsgi import basePathFor, cgiEnvironment
 
 
 ROUTES = '''
-from piravel import Route
+from venom import Route
 
 
 @Route.get('/')
@@ -62,7 +62,7 @@ def test_a_decorated_function_is_the_routes_action(project):
 
 
 def test_the_decorator_keeps_name_and_parameters(project):
-    from piravel import Route
+    from venom import Route
 
     app = makeApp(project)
     wsgi = app.wsgi()
@@ -88,7 +88,7 @@ def test_cgi_paths_are_rebuilt_from_the_request_uri():
 
 
 def test_artisan_command_works_as_a_decorator():
-    from piravel import Artisan
+    from venom import Artisan
 
     Artisan.reset()
 
@@ -115,9 +115,9 @@ def test_install_apache_writes_the_cgi_script_and_htaccess_files(project, consol
 
 
 def test_model_dates_are_carbon_in_the_app_timezone_and_follow_test_now(project):
-    from snakeorm import Model, Schema
+    from venomorm import Model, Schema
 
-    from piravel.support.carbon import Carbon
+    from venom.support.carbon import Carbon
 
     Application(project).boot()
     with Schema.create("notes") as table:
@@ -141,7 +141,7 @@ def test_model_dates_are_carbon_in_the_app_timezone_and_follow_test_now(project)
 
 
 def test_form_and_query_input_follow_php_rules():
-    from piravel.http.request import Request
+    from venom.http.request import Request
 
     body = b"published=0&published=1&tags[]=a&tags[]=b&user[name]=Ada&user[role]=admin"
     scope = {"type": "http", "method": "POST", "path": "/", "query_string": b"sort=old&sort=new&ids[]=1&ids[]=2",

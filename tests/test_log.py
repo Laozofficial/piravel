@@ -4,7 +4,7 @@ import json
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def write(project, relativePath, content):
@@ -33,7 +33,7 @@ config = {
 }
 """)
     write(project, "routes/web.py", """
-from piravel import Log, Route
+from venom import Log, Route
 
 def go(request):
     Log.info('User signed in', {'id': 7})
@@ -63,16 +63,16 @@ Route.get('/go', go)
 
 def test_a_project_without_logging_config_still_logs_to_storage(project):
     write(project, "routes/web.py", """
-from piravel import Log, Route
+from venom import Log, Route
 Route.get('/go', lambda: Log.info('default channel') or 'ok')
 """)
     assert client(project).get("/go").text == "ok"
-    assert "default channel" in (project / "storage/logs/piravel.log").read_text(encoding="utf-8")
+    assert "default channel" in (project / "storage/logs/venom.log").read_text(encoding="utf-8")
 
 
 def test_unhandled_exceptions_are_reported_to_the_log(project):
     write(project, "routes/web.py", """
-from piravel import Route
+from venom import Route
 
 def boom():
     raise RuntimeError('kaboom')
@@ -81,7 +81,7 @@ Route.get('/boom', boom)
 """)
     response = client(project).get("/boom")
     assert response.status_code == 500
-    log = (project / "storage/logs/piravel.log").read_text(encoding="utf-8")
+    log = (project / "storage/logs/venom.log").read_text(encoding="utf-8")
     assert "testing.ERROR: RuntimeError: kaboom" in log
     assert "Traceback" in log and "/boom" in log
 
@@ -103,8 +103,8 @@ def shout(config):
     return lambda record: SHOUTED.append(record.message.upper())
 """)
     write(project, "routes/web.py", """
-from piravel import Log, Route
-from piravel.log import Channel
+from venom import Log, Route
+from venom.log import Channel
 from app.Logging import SHOUTED
 
 class PaperChannel(Channel):

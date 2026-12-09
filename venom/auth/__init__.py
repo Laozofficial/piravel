@@ -1,0 +1,153 @@
+"""Authentication in a Venom app: venom-auth wired to the request, the session and the routes.
+
+    from venom import Auth, Gate, Hash, Password
+
+    Auth.attempt(request.only('email', 'password'))
+    Auth.user()
+    Route.get('/dashboard', ...).middleware('auth')
+    Route.post('/posts/{post}', ...).middleware('can:update,post')
+
+config/auth.py, config/hashing.py and config/services.py have Laravel's shape; a project
+without them gets a `web` session guard over app.Models.User.
+"""
+
+from __future__ import annotations
+
+import importlib
+from typing import Any
+
+from venom_auth import Auth as BaseAuth
+from venom_auth import Hash, Socialite
+from venom_auth.manager import AuthManager, RequestAuth, manager
+from venom_auth.socialite import socialite
+
+from venom.foundation.context import context
+from venom.support.config import config
+
+
+def currentAuth() -> RequestAuth:
+    """This request's auth scope. Outside a request, one that knows no request."""
+    requestContext = context()
+    scope = requestContext.get("auth")
+    if scope is None:
+        scope = RequestAuth(manager, requestContext.request, requestContext.get("session"), requestContext.get("cookies"))
+        requestContext.set("auth", scope)
+    return scope
+
+
+def bootAuth(app: Any) -> AuthManager:
+    """Called by the application at boot."""
+    from venom.database import connectionResolver
+
+    Hash.configure(config("hashing") or {})
+    settings = config("auth")
+    if not isinstance(settings, dict) or not settings.get("guards"):
+        settings = defaultConfig(app)
+    manager.configure(settings)
+    manager.useResolver(currentAuth)
+    manager.modelResolver = importModel
+    manager.connectionResolver = connectionResolver("The database user provider and password resets")
+    manager.passwords.connectionResolver = manager.connectionResolver
+    manager.gate.guessPolicyNamesUsing(guessPolicy)
+    manager.gate.userResolver = lambda: currentAuth().user()
+    BaseAuth.resolver = staticmethod(currentAuth)
+
+    services = config("services")
+    socialite.configure(services if isinstance(services, dict) else {})
+    socialite.requestResolver = lambda: (context().request, context().get("session"))
+    socialite.urlResolver = absoluteUrl
+
+    configurePassport()
+    return manager
+
+
+def configurePassport() -> None:
+    """Passport signs with the app key and finds users through the auth config. It keeps its
+    tokens through VenomORM models, so an app without venomorm has no Passport to configure."""
+    try:
+        from venom_auth import Passport
+    except ImportError:
+        return
+    import venom.auth.passport_routes  # noqa: F401  (adds Passport.routes())
+
+    appKey = config("app.key")
+    if appKey:
+        Passport.useKey(appKey)
+    Passport.usersResolver = lambda: manager.createUserProvider()
+
+
+def defaultConfig(app: Any) -> dict[str, Any]:
+    hasUserModel = app.appPath("Models", "User.py").is_file()
+    provider = {"driver": "model", "model": "app.Models.User"} if hasUserModel else {"driver": "array", "users": []}
+    return {
+        "defaults": {"guard": "web", "passwords": "users"},
+        "guards": {"web": {"driver": "session", "provider": "users"}},
+        "providers": {"users": provider},
+        "passwords": {"users": {"provider": "users", "table": "password_reset_tokens", "expire": 60, "throttle": 60}},
+    }
+
+
+def importModel(path: str) -> type:
+    className = path.rsplit(".", 1)[-1]
+    try:
+        module = importlib.import_module(path)
+        found = getattr(module, className, None)
+    except ModuleNotFoundError:
+        module = importlib.import_module(path.rsplit(".", 1)[0])
+        found = getattr(module, className, None)
+    if found is None:
+        raise ImportError(f"config/auth.py names the model {path}, but no class {className} was found. "
+                          f"Expected app/{path.split('.', 1)[-1].replace('.', '/')}.py to define it.")
+    return found
+
+
+def guessPolicy(modelClass: type) -> type | None:
+    """app.Models.Post is checked by app.Policies.PostPolicy, as in Laravel."""
+    name = f"{modelClass.__name__}Policy"
+    for modulePath in (f"app.Policies.{name}", "app.Policies"):
+        try:
+            module = importlib.import_module(modulePath)
+        except ModuleNotFoundError:
+            continue
+        found = getattr(module, name, None)
+        if found is not None:
+            return found
+    return None
+
+
+def absoluteUrl(url: str) -> str:
+    if not url or "://" in url:
+        return url
+    base = str(config("app.url") or "").rstrip("/")
+    return f"{base}/{url.lstrip('/')}"
+
+
+class Auth(BaseAuth):
+    """The facade, plus `Auth.routes()` for the login scaffolding `make:auth` writes."""
+
+    resolver = staticmethod(currentAuth)
+
+    @classmethod
+    def routes(cls, register: bool = True, reset: bool = True, verify: bool = False, logout: bool = True) -> None:
+        from venom.routing import Route
+
+        controllers = "app.Http.Controllers.Auth"
+        Route.get("/login", f"{controllers}.LoginController@showLoginForm").name("login").middleware("guest")
+        Route.post("/login", f"{controllers}.LoginController@login").middleware("guest")
+        if logout:
+            Route.post("/logout", f"{controllers}.LoginController@logout").name("logout")
+        if register:
+            Route.get("/register", f"{controllers}.RegisterController@showRegistrationForm").name("register").middleware("guest")
+            Route.post("/register", f"{controllers}.RegisterController@register").middleware("guest")
+        if reset:
+            Route.get("/forgot-password", f"{controllers}.ForgotPasswordController@showLinkRequestForm").name("password.request").middleware("guest")
+            Route.post("/forgot-password", f"{controllers}.ForgotPasswordController@sendResetLinkEmail").name("password.email").middleware("guest")
+            Route.get("/reset-password/{token}", f"{controllers}.ResetPasswordController@showResetForm").name("password.reset").middleware("guest")
+            Route.post("/reset-password", f"{controllers}.ResetPasswordController@reset").name("password.update").middleware("guest")
+        if verify:
+            Route.get("/email/verify", f"{controllers}.VerificationController@show").name("verification.notice").middleware("auth")
+            Route.get("/email/verify/{id}/{hash}", f"{controllers}.VerificationController@verify").name("verification.verify").middleware("auth")
+            Route.post("/email/verification-notification", f"{controllers}.VerificationController@resend").name("verification.send").middleware("auth")
+
+
+__all__ = ["Auth", "bootAuth", "currentAuth", "defaultConfig", "guessPolicy", "importModel"]

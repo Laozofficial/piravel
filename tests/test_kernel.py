@@ -1,6 +1,6 @@
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def write(project, relativePath, content):
@@ -13,14 +13,14 @@ def client(project):
 
 def test_web_and_api_routes_with_injection(project):
     write(project, "routes/web.py", """
-from piravel import Route, view, ctx
+from venom import Route, view, ctx
 
 Route.get('/', lambda: view('welcome', {'message': 'Hi <there>'}))
 Route.get('/hello/{name}', lambda name: f'Hello {name}')
 Route.post('/echo', lambda request: {'got': request.input('word'), 'q': request.query('q')})
 """)
     write(project, "routes/api.py", """
-from piravel import Route, ctx
+from venom import Route, ctx
 
 Route.get('/ping', lambda: {'pong': True}).name('ping')
 Route.get('/who', lambda request: {'bearer': request.bearerToken(), 'json': request.wantsJson()})
@@ -41,7 +41,7 @@ Route.get('/who', lambda request: {'bearer': request.bearerToken(), 'json': requ
 
 def test_controller_actions_and_resource_routes(project):
     write(project, "app/Http/Controllers/PostController.py", """
-from piravel import ctx, response
+from venom import ctx, response
 from app.Http.Controllers.Controller import Controller
 
 class PostController(Controller):
@@ -55,7 +55,7 @@ class PostController(Controller):
         return response().noContent()
 """)
     write(project, "routes/api.py", """
-from piravel import Route
+from venom import Route
 from app.Http.Controllers.PostController import PostController
 
 Route.apiResource('posts', PostController).only(['index', 'show', 'destroy'])
@@ -68,7 +68,7 @@ Route.apiResource('posts', PostController).only(['index', 'show', 'destroy'])
 
 def test_not_found_and_redirects(project):
     write(project, "routes/web.py", """
-from piravel import Route, redirect
+from venom import Route, redirect
 
 Route.get('/old', lambda: redirect('/new'))
 Route.get('/new', lambda: 'new').name('new')
@@ -84,7 +84,7 @@ Route.get('/named', lambda: redirect().route('new'))
 
 def test_debug_mode_shows_the_traceback(project):
     write(project, "routes/web.py", """
-from piravel import Route
+from venom import Route
 
 def boom():
     raise ValueError('kaboom')
@@ -99,7 +99,7 @@ Route.get('/boom', boom)
 
 def test_config_folder_providers_and_public_files(project):
     write(project, "app/Providers/AppServiceProvider.py", """
-from piravel import ServiceProvider, Route
+from venom import ServiceProvider, Route
 
 class AppServiceProvider(ServiceProvider):
     def register(this):
@@ -110,7 +110,7 @@ class AppServiceProvider(ServiceProvider):
 """)
     write(project, "bootstrap/providers.py", "providers = ['app.Providers.AppServiceProvider']\n")
     write(project, "routes/web.py", """
-from piravel import Route, config
+from venom import Route, config
 
 Route.get('/greet', lambda: config('app.greeting'))
 """)

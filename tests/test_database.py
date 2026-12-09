@@ -2,7 +2,7 @@
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -27,8 +27,8 @@ config = {
     write(project, "database/__init__.py", "")
     write(project, "database/seeders/__init__.py", "")
     write(project, "database/migrations/2024_01_01_000000_create_posts_table.py", """
-from snakeorm import Migration
-from snakeorm.schema import id, string, text, boolean, timestamps, softDeletes
+from venomorm import Migration
+from venomorm.schema import id, string, text, boolean, timestamps, softDeletes
 
 class CreatePostsTable(Migration):
     create = 'posts'
@@ -42,7 +42,7 @@ class CreatePostsTable(Migration):
     }
 """)
     write(project, "app/Models/Post.py", """
-from snakeorm import Model, SoftDeletes, Scope
+from venomorm import Model, SoftDeletes, Scope
 
 class Post(Model, SoftDeletes):
     fillable = ['title', 'body', 'published']
@@ -52,7 +52,7 @@ class Post(Model, SoftDeletes):
 """)
     write(project, "app/Models/__init__.py", "from .Post import Post\n")
     write(project, "database/seeders/DatabaseSeeder.py", """
-from snakeorm import Seeder
+from venomorm import Seeder
 from app.Models import Post
 
 class DatabaseSeeder(Seeder):
@@ -61,7 +61,7 @@ class DatabaseSeeder(Seeder):
         Post.create({'title': 'Second', 'body': 'two'})
 """)
     write(project, "app/Http/Controllers/PostController.py", """
-from piravel import ctx
+from venom import ctx
 from app.Http.Controllers.Controller import Controller
 from app.Models import Post
 
@@ -79,7 +79,7 @@ class PostController(Controller):
         return {'deleted': post.delete(), 'left': Post.count()}
 """)
     write(project, "routes/api.py", """
-from piravel import Route
+from venom import Route
 from app.Http.Controllers.PostController import PostController
 
 Route.apiResource('posts', PostController)
@@ -130,7 +130,7 @@ def test_make_seeder_and_db_seed_class_option(project, console):
     assert code == 0 and (project / "database/seeders/PostSeeder.py").exists(), out
     assert "class PostSeeder(Seeder):" in (project / "database/seeders/PostSeeder.py").read_text()
     write(project, "database/seeders/PostSeeder.py", """
-from snakeorm import Seeder
+from venomorm import Seeder
 from app.Models import Post
 
 class PostSeeder(Seeder):

@@ -1,8 +1,8 @@
-"""Blade through the framework: layouts, components, generators and the cache folder."""
+"""Fang through the framework: layouts, components, generators and the cache folder."""
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -18,11 +18,11 @@ def write(project, relativePath, content):
 
 
 def test_layouts_components_and_errors_through_the_kernel(project):
-    write(project, "resources/views/layouts/app.blade.html",
+    write(project, "resources/views/layouts/app.fang.html",
           "<title>@yield('title', $appName)</title><body>@yield('content')@stack('scripts')</body>")
-    write(project, "resources/views/components/alert.blade.html",
+    write(project, "resources/views/components/alert.fang.html",
           "@props(['type' => 'info'])<div {{ $attributes.merge({'class': 'alert-' + $type}) }}>{{ $slot }}</div>")
-    write(project, "resources/views/posts/index.blade.html", """@extends('layouts.app')
+    write(project, "resources/views/posts/index.fang.html", """@extends('layouts.app')
 @section('title', 'Posts')
 @section('content')
 <x-alert type="warning" id="top">{{ count($posts) }} posts</x-alert>
@@ -30,9 +30,9 @@ def test_layouts_components_and_errors_through_the_kernel(project):
 @endsection
 @push('scripts')<script>ready()</script>@endpush
 """)
-    write(project, "resources/views/posts/broken.blade.html", "<h1>ok</h1>\n{{ $nope }}")
+    write(project, "resources/views/posts/broken.fang.html", "<h1>ok</h1>\n{{ $nope }}")
     write(project, "routes/web.py", """
-from piravel import Route, view
+from venom import Route, view
 
 Route.get('/posts', lambda: view('posts.index', {'posts': [{'title': 'A <1>'}, {'title': 'B'}]}))
 Route.get('/broken', lambda: view('posts.broken'))
@@ -57,12 +57,12 @@ Route.get('/chained', lambda: view('posts.broken').with_('nope', 'set'))
 def test_make_component_and_view_commands(project, console):
     code, out, _ = run(console, "make:component", "forms.input")
     assert code == 0, out
-    component = project / "resources/views/components/forms/input.blade.html"
+    component = project / "resources/views/components/forms/input.fang.html"
     assert component.exists() and "@props(" in component.read_text() and "{{ $slot }}" in component.read_text()
     assert "<x-forms.input>" in out
 
     code, out, _ = run(console, "make:view", "posts.index")
-    assert code == 0 and "{{ $appName }}" in (project / "resources/views/posts/index.blade.html").read_text()
+    assert code == 0 and "{{ $appName }}" in (project / "resources/views/posts/index.fang.html").read_text()
 
     (project / "storage/framework/views").mkdir(parents=True)
     code, out, _ = run(console, "view:cache")

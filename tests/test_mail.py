@@ -10,8 +10,8 @@ import threading
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
-from piravel.mail import transports
+from venom.foundation.application import Application
+from venom.mail import transports
 
 
 def run(console, *argv):
@@ -33,7 +33,7 @@ def client(project, **options):
 
 def useMail(project, default="array", extra=""):
     write(project, "config/mail.py", f"""
-from piravel import env
+from venom import env
 config = {{
     'default': '{default}',
     'mailers': {{
@@ -48,7 +48,7 @@ config = {{
 
 
 def arrayMessages():
-    from piravel.mail import Mail
+    from venom.mail import Mail
 
     return Mail.mailer("array").transport().messages()
 
@@ -61,14 +61,14 @@ def parsed(message):
 
 def test_a_mailable_builds_a_full_mime_message(project):
     useMail(project)
-    write(project, "resources/views/emails/shipped.blade.html",
+    write(project, "resources/views/emails/shipped.fang.html",
           "<h1>Order {{ $order['id'] }}</h1><img src=\"{{ $message->embed($logo) }}\"><p>{{ $note }}</p>")
-    write(project, "resources/views/emails/shipped_text.blade.html", "Order {{ $order['id'] }} shipped")
+    write(project, "resources/views/emails/shipped_text.fang.html", "Order {{ $order['id'] }} shipped")
     write(project, "storage/app/private/invoice.txt", "INVOICE")
     write(project, "logo.png", "PNG")
     write(project, "app/Mail/__init__.py", "")
     write(project, "app/Mail/OrderShipped.py", """
-from piravel import Attachment, Content, Envelope, Headers, Mailable
+from venom import Attachment, Content, Envelope, Headers, Mailable
 
 
 class OrderShipped(Mailable):
@@ -91,8 +91,8 @@ class OrderShipped(Mailable):
         return Headers(messageId='order-7@testbed.test', references=['thread-1@testbed.test'], text={'X-Custom-Header': 'yes'})
 """)
     write(project, "routes/web.py", """
-from piravel import Mail, Route
-from piravel.support.project import basePath
+from venom import Mail, Route
+from venom.support.project import basePath
 from app.Mail.OrderShipped import OrderShipped
 
 def ship(request):
@@ -131,9 +131,9 @@ Route.get('/ship', ship)
 
 def test_the_classic_build_style_and_closure_sends(project):
     useMail(project)
-    write(project, "resources/views/emails/plain.blade.html", "<p>Hello {{ $name }}</p>")
+    write(project, "resources/views/emails/plain.fang.html", "<p>Hello {{ $name }}</p>")
     write(project, "routes/web.py", """
-from piravel import Mail, Mailable, Route
+from venom import Mail, Mailable, Route
 
 class Welcome(Mailable):
     def __init__(this, name):
@@ -164,7 +164,7 @@ Route.get('/go', go)
 
 def test_markdown_mail_renders_html_with_inlined_styles_and_a_text_version(project):
     useMail(project)
-    write(project, "resources/views/mail/orders/shipped.blade.html", """<x-mail::message>
+    write(project, "resources/views/mail/orders/shipped.fang.html", """<x-mail::message>
 # Order Shipped
 
 Your order **{{ $order }}** has shipped!
@@ -192,7 +192,7 @@ If the button does not work, copy this link: {{ $url }}
 </x-mail::message>
 """)
     write(project, "routes/web.py", """
-from piravel import Content, Envelope, Mail, Mailable, Route
+from venom import Content, Envelope, Mail, Mailable, Route
 
 class Shipped(Mailable):
     def __init__(this, order):
@@ -232,9 +232,9 @@ def test_published_components_and_themes_override_the_defaults(project, console)
     useMail(project)
     code, out, err = run(console, "mail:publish")
     assert code == 0, err
-    assert (project / "resources/views/vendor/mail/html/components/mail/button.blade.html").exists()
+    assert (project / "resources/views/vendor/mail/html/components/mail/button.fang.html").exists()
     write(project, "resources/views/vendor/mail/html/themes/brand.css", ".button { background-color: #ff0000; }")
-    write(project, "resources/views/vendor/mail/text/components/mail/button.blade.html", "@props(['url'])\n>> {{ $slot }} ({{ $url }})")
+    write(project, "resources/views/vendor/mail/text/components/mail/button.fang.html", "@props(['url'])\n>> {{ $slot }} ({{ $url }})")
     write(project, "config/mail.py", """
 config = {
     'default': 'array',
@@ -243,9 +243,9 @@ config = {
     'markdown': {'theme': 'brand', 'paths': ['resources/views/vendor/mail']},
 }
 """)
-    write(project, "resources/views/mail/hi.blade.html", "<x-mail::message>\nHi\n\n<x-mail::button :url=\"'https://x.test'\">Go</x-mail::button>\n</x-mail::message>\n")
+    write(project, "resources/views/mail/hi.fang.html", "<x-mail::message>\nHi\n\n<x-mail::button :url=\"'https://x.test'\">Go</x-mail::button>\n</x-mail::message>\n")
     write(project, "routes/web.py", """
-from piravel import Content, Mail, Mailable, Route
+from venom import Content, Mail, Mailable, Route
 
 class Hi(Mailable):
     def content(this):
@@ -264,7 +264,7 @@ Route.get('/go', lambda: Mail.to('a@example.com').send(Hi()) and 'ok')
 def test_log_mailer_always_to_and_sending_hooks(project):
     useMail(project, default="log")
     write(project, "routes/web.py", """
-from piravel import Mail, Route
+from venom import Mail, Route
 
 def go(request):
     Mail.alwaysTo('dev@testbed.test')
@@ -289,8 +289,8 @@ def test_your_own_transport_plugs_in_with_extend_and_failover_moves_on(project):
         'turns': {'transport': 'roundrobin', 'mailers': ['array', 'pigeon']},
     """)
     write(project, "routes/web.py", """
-from piravel import Mail, Route
-from piravel.mail import SentMessage, Transport, TransportException
+from venom import Mail, Route
+from venom.mail import SentMessage, Transport, TransportException
 
 DELIVERED = []
 
@@ -369,7 +369,7 @@ def test_smtp_transport_delivers_to_a_real_smtp_server(project):
         'smtp': {{'transport': 'smtp', 'host': '127.0.0.1', 'port': {port}, 'encryption': None, 'username': 'user', 'password': 'secret'}},
         """)
         write(project, "routes/web.py", """
-from piravel import Mail, Route
+from venom import Mail, Route
 Route.get('/go', lambda: Mail.raw('over the wire', lambda message: message.to('ada@example.com').bcc('hidden@example.com').subject('SMTP')) and 'ok')
 """)
         assert client(project).get("/go").text == "ok"
@@ -399,7 +399,7 @@ def test_http_transports_send_what_each_provider_expects(project, monkeypatch):
         'ses': {'transport': 'ses', 'key': 'AKIA', 'secret': 'shh', 'region': 'eu-west-1'},
     """)
     write(project, "routes/web.py", """
-from piravel import Mail, Route
+from venom import Mail, Route
 
 def go(request):
     ids = {}
@@ -436,9 +436,9 @@ Route.get('/go', go)
 
 def test_mail_fake_records_instead_of_sending(project):
     useMail(project)
-    write(project, "resources/views/emails/plain.blade.html", "<p>Hello {{ $name }}</p>")
+    write(project, "resources/views/emails/plain.fang.html", "<p>Hello {{ $name }}</p>")
     write(project, "routes/web.py", """
-from piravel import Content, Envelope, Mail, Mailable, Route
+from venom import Content, Envelope, Mail, Mailable, Route
 
 class Welcome(Mailable):
     def __init__(this, name):
@@ -487,13 +487,13 @@ def test_make_mail_scaffolds_a_markdown_mailable_that_sends(project, console):
     code, out, err = run(console, "make:mail", "InvoicePaid", "--markdown=mail.invoices.paid")
     assert code == 0, err
     assert (project / "app/Mail/InvoicePaid.py").exists()
-    assert (project / "resources/views/mail/invoices/paid.blade.html").exists()
+    assert (project / "resources/views/mail/invoices/paid.fang.html").exists()
     source = (project / "app/Mail/InvoicePaid.py").read_text(encoding="utf-8")
     assert "Content(markdown='mail.invoices.paid')" in source and "subject='Invoice Paid'" in source
     code, out, err = run(console, "make:mail", "Plain")
     assert code == 0 and (project / "app/Mail/Plain.py").exists()
     write(project, "routes/web.py", """
-from piravel import Mail, Route
+from venom import Mail, Route
 from app.Mail import InvoicePaid
 Route.get('/go', lambda: Mail.to('ada@example.com').send(InvoicePaid()) and 'ok')
 """)

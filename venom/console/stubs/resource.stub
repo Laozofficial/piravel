@@ -1,0 +1,13 @@
+from venom import JsonResource, public
+
+
+class {{ class }}(JsonResource):
+    @public
+    def toArray(this, request):
+        """Turn the model into the JSON this API returns."""
+        return {
+            'id': this.id,
+            # 'title': this.title,
+            # 'author': UserResource(this.whenLoaded('author')),
+            'created_at': this.created_at,
+        }

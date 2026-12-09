@@ -7,8 +7,8 @@ import urllib.parse
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
-from piravel.mail.transports import HttpResponse
+from venom.foundation.application import Application
+from venom.mail.transports import HttpResponse
 
 
 def run(console, *argv):
@@ -31,7 +31,7 @@ def client(project, **options):
 def test_local_disks_cover_the_filesystem_contract(project):
     write(project, "routes/web.py", """
 import json
-from piravel import Route, Storage
+from venom import Route, Storage
 
 def go(request):
     disk = Storage.disk()
@@ -93,7 +93,7 @@ Route.get('/inline', lambda: Storage.response('notes/hello.txt'))
 
 def test_uploads_store_through_disks_and_the_public_disk_is_served(project):
     write(project, "routes/web.py", """
-from piravel import Route, Storage
+from venom import Route, Storage
 
 def upload(request):
     file = request.file('avatar')
@@ -121,7 +121,7 @@ Route.post('/upload', upload).withoutMiddleware('csrf')
 
 def test_storage_fake_and_assertions(project):
     write(project, "routes/web.py", """
-from piravel import Route, Storage
+from venom import Route, Storage
 
 def go(request):
     Storage.fake('photos')
@@ -205,7 +205,7 @@ def _fakeS3(exchange):
 
 
 def test_s3_disk_signs_requests_and_speaks_the_api(project, monkeypatch):
-    import piravel.storage as storage
+    import venom.storage as storage
 
     exchange = []
     send, objects = _fakeS3(exchange)
@@ -215,7 +215,7 @@ config = {'default': 's3', 'disks': {'s3': {'driver': 's3', 'key': 'AKIAEXAMPLE'
           'root': 'app', 'endpoint': 'http://minio.test:9000', 'use_path_style_endpoint': True}}}
 """)
     write(project, "routes/web.py", """
-from piravel import Route, Storage
+from venom import Route, Storage
 
 def go(request):
     disk = Storage.disk('s3')
@@ -260,9 +260,9 @@ Route.get('/go', go)
 
 
 def test_mail_attachments_come_from_disks_and_storage_link(project, console):
-    write(project, "config/mail.py", "config = {'default': 'array', 'mailers': {'array': {'transport': 'array'}}, 'from': {'address': 'hello@example.com', 'name': 'Piravel'}}\n")
+    write(project, "config/mail.py", "config = {'default': 'array', 'mailers': {'array': {'transport': 'array'}}, 'from': {'address': 'hello@example.com', 'name': 'Venom'}}\n")
     write(project, "routes/web.py", """
-from piravel import Attachment, Content, Envelope, Mail, Mailable, Route, Storage
+from venom import Attachment, Content, Envelope, Mail, Mailable, Route, Storage
 
 class Report(Mailable):
     def envelope(this):

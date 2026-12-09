@@ -6,8 +6,8 @@ import time
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
-from piravel.support.redis import RedisClient
+from venom.foundation.application import Application
+from venom.support.redis import RedisClient
 
 
 def run(console, *argv):
@@ -37,7 +37,7 @@ config = {'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'd
 
 CACHE_EXERCISE = """
 import datetime as dt
-from piravel import Cache, Route, cache
+from venom import Cache, Route, cache
 
 def exercise(store):
     store.flush()
@@ -118,7 +118,7 @@ def test_database_store_and_cache_table(project, console):
 config = {'default': 'database', 'stores': {'database': {'driver': 'database', 'table': 'cache'}, 'array': {'driver': 'array'}}, 'prefix': 'app_'}
 """)
     write(project, "routes/web.py", CACHE_EXERCISE + """
-from snakeorm import DB
+from venomorm import DB
 Route.get('/db', lambda: exercise(Cache.store()))
 Route.get('/rows', lambda: {'keys': [row['key'] for row in DB.table('cache').get()]})
 """)
@@ -136,8 +136,8 @@ def test_custom_store_and_events(project):
 config = {'default': 'memo', 'stores': {'memo': {'driver': 'memo'}}}
 """)
     write(project, "routes/web.py", """
-from piravel import Cache, Route
-from piravel.cache import ArrayStore
+from venom import Cache, Route
+from venom.cache import ArrayStore
 
 class MemoStore(ArrayStore):
     pass
@@ -163,7 +163,7 @@ Route.get('/go', go)
 def test_rate_limiter_and_throttle_middleware(project):
     write(project, "config/cache.py", "config = {'default': 'array', 'stores': {'array': {'driver': 'array'}}}\n")
     write(project, "routes/web.py", """
-from piravel import Limit, RateLimiter, Route
+from venom import Limit, RateLimiter, Route
 
 RateLimiter.for_('uploads', lambda request: Limit.perMinute(2).by(request.ip()))
 RateLimiter.for_('custom', lambda request: Limit.perMinute(1).response(lambda request, headers: ('slow down', 429)))
@@ -295,7 +295,7 @@ config = {{'default': 'sqlite', 'connections': {{'sqlite': {{'driver': 'sqlite',
 """)
         write(project, "config/cache.py", "config = {'default': 'redis', 'stores': {'redis': {'driver': 'redis', 'connection': 'cache'}}, 'prefix': 'pv_'}\n")
         write(project, "routes/web.py", """
-from piravel import Cache, Route
+from venom import Cache, Route
 
 def go(request):
     Cache.put('user', {'name': 'Ada'}, 60)

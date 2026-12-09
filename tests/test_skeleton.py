@@ -1,5 +1,5 @@
-from piravel import Command, Context, context, ctx, public, throw
-from piravel.console.commands.about import AboutCommand
+from venom import Command, Context, context, ctx, public, throw
+from venom.console.commands.about import AboutCommand
 
 
 def test_context_is_available_outside_a_request():
@@ -40,16 +40,16 @@ def test_throw_raises():
 
 
 def test_command_is_the_console_packages_command():
-    import piravel_console
+    import venom_console
 
-    assert Command is piravel_console.Command
+    assert Command is venom_console.Command
 
 
 def test_about_command_runs(capsys):
     import io
 
-    from piravel_console.output import Output
+    from venom_console.output import Output
 
     out = io.StringIO()
     assert AboutCommand(None, Output(out, color=False)).run([]) == 0
-    assert "piravel-console" in out.getvalue()
+    assert "venom-console" in out.getvalue()

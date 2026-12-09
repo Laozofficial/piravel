@@ -5,7 +5,7 @@ import datetime as dt
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -25,8 +25,8 @@ def useProject(project, console):
     write(project, "database/__init__.py", "")
     write(project, "database/migrations/__init__.py", "")
     write(project, "app/Models/User.py", """
-from snakeorm import Model
-from snakeorm import HasMany
+from venomorm import Model
+from venomorm import HasMany
 
 class User(Model):
     table = 'users'
@@ -35,7 +35,7 @@ class User(Model):
     posts = HasMany('Post')
 """)
     write(project, "app/Models/Post.py", """
-from snakeorm import Model
+from venomorm import Model
 
 class Post(Model):
     table = 'posts'
@@ -43,14 +43,14 @@ class Post(Model):
 """)
     write(project, "app/Http/Resources/__init__.py", "")
     write(project, "app/Http/Resources/PostResource.py", """
-from piravel import JsonResource
+from venom import JsonResource
 
 class PostResource(JsonResource):
     def toArray(this, request):
         return {'id': this.id, 'title': this.title}
 """)
     write(project, "app/Http/Resources/UserResource.py", """
-from piravel import JsonResource
+from venom import JsonResource
 from app.Http.Resources.PostResource import PostResource
 
 class UserResource(JsonResource):
@@ -69,14 +69,14 @@ class UserResource(JsonResource):
         return {'version': '1.0'}
 """)
     write(project, "app/Http/Resources/UserCollection.py", """
-from piravel import ResourceCollection
+from venom import ResourceCollection
 
 class UserCollection(ResourceCollection):
     def with_(this, request):
-        return {'meta': {'generated_by': 'piravel'}}
+        return {'meta': {'generated_by': 'venom'}}
 """)
     write(project, "database/migrations/2026_01_01_000000_create_tables.py", """
-from snakeorm import Migration, Schema
+from venomorm import Migration, Schema
 
 class CreateTables(Migration):
     def up(this):
@@ -97,7 +97,7 @@ class CreateTables(Migration):
         Schema.dropIfExists('users')
 """)
     write(project, "routes/api.py", """
-from piravel import Route, response
+from venom import Route, response
 from app.Models.User import User
 from app.Http.Resources.UserResource import UserResource
 from app.Http.Resources.UserCollection import UserCollection
@@ -167,7 +167,7 @@ def test_collections_paginate_in_laravels_shape(project, console):
     assert len(simple["data"]) == 2 and "last" not in simple["links"] and "total" not in simple["meta"]
 
     plain = client.get("/api/plain-users").json()
-    assert plain["meta"] == {"generated_by": "piravel"} and [user["name"] for user in plain["data"]] == ["Ada", "Grace", "Linus"]
+    assert plain["meta"] == {"generated_by": "venom"} and [user["name"] for user in plain["data"]] == ["Ada", "Grace", "Linus"]
     assert "email" not in plain["data"][0]
 
     raw = client.get("/api/raw-page").json()
@@ -183,8 +183,8 @@ def test_models_and_dates_become_json(project, console):
     assert dated["when"] == "2026-12-09T14:30:00" and dated["users"][0]["name"] == "Ada"
     assert client.get("/api/json-helper").json()["model"]["name"] == "Ada"
 
-    from piravel import JsonResource, MissingValue
-    from piravel.http.resources import jsonable
+    from venom import JsonResource, MissingValue
+    from venom.http.resources import jsonable
 
     class Plain(JsonResource):
         pass

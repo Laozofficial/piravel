@@ -1,0 +1,13 @@
+from venomorm import Migration
+from venomorm.schema import id, timestamps
+
+
+class {{ class }}(Migration):
+    create = '{{ table }}'
+    # Add columns between id() and timestamps(), importing each type from venom.schema:
+    #     string('title'), text('body'), boolean('published'),
+    #     foreignId('user_id').constrained().cascadeOnDelete(), softDeletes()
+    columns = [
+        id(),
+        timestamps(),
+    ]

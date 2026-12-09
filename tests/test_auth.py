@@ -5,7 +5,7 @@ import re
 
 from starlette.testclient import TestClient
 
-from piravel.foundation.application import Application
+from venom.foundation.application import Application
 
 
 def run(console, *argv):
@@ -45,7 +45,7 @@ def test_make_auth_scaffolds_a_working_login_flow(project, console):
     assert code == 0, err
     for relativePath in ("app/Models/User.py", "app/Http/Controllers/Auth/LoginController.py",
                          "app/Http/Controllers/Auth/RegisterController.py", "config/auth.py", "config/session.py",
-                         "config/hashing.py", "resources/views/auth/login.blade.html", "resources/views/home.blade.html"):
+                         "config/hashing.py", "resources/views/auth/login.fang.html", "resources/views/home.fang.html"):
         assert (project / relativePath).exists(), relativePath
     assert "Auth.routes()" in (project / "routes/web.py").read_text(encoding="utf-8")
     assert run(console, "migrate")[0] == 0
@@ -85,7 +85,7 @@ def test_make_auth_scaffolds_a_working_login_flow(project, console):
 
 def test_sessions_keep_state_and_flash_data_between_requests(project):
     write(project, "routes/web.py", """
-from piravel import Route, session, redirect
+from venom import Route, session, redirect
 
 Route.get('/count', lambda: {'count': session().increment('count')})
 Route.get('/flash', lambda: redirect('/read').with_('status', 'Saved!'))
@@ -101,13 +101,13 @@ Route.get('/read', lambda: {'status': session('status'), 'count': session('count
 def test_csrf_protects_state_changing_requests_outside_testing(project, monkeypatch):
     write(project, ".env", "APP_NAME=Testbed\nAPP_ENV=local\nAPP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTEyMzQ=\n")
     write(project, "routes/web.py", """
-from piravel import Route, csrf_token
+from venom import Route, csrf_token
 
 Route.get('/form', lambda: {'token': csrf_token()})
 Route.post('/save', lambda: {'saved': True})
 Route.post('/hook', lambda: {'hooked': True})
 """)
-    write(project, "routes/api.py", "from piravel import Route\nRoute.post('/open', lambda: {'open': True})\n")
+    write(project, "routes/api.py", "from venom import Route\nRoute.post('/open', lambda: {'open': True})\n")
     http = client(project, raise_server_exceptions=False)
 
     blocked = http.post("/save", json={})
@@ -122,7 +122,7 @@ Route.post('/hook', lambda: {'hooked': True})
 
 def test_auth_and_guest_middleware_redirect_browsers_and_reject_json(project):
     write(project, "routes/web.py", """
-from piravel import Route
+from venom import Route
 
 Route.get('/dashboard', lambda: {'secret': True}).middleware('auth')
 Route.get('/login', lambda: 'login page').name('login').middleware('guest')
@@ -155,13 +155,13 @@ def test_install_api_issues_sanctum_tokens_for_the_api_guard(project, console):
     assert "'api': {'driver': 'sanctum'" in (project / "config/auth.py").read_text(encoding="utf-8")
     assert run(console, "migrate")[0] == 0
     write(project, "routes/api.py", """
-from piravel import Route, ctx
+from venom import Route, ctx
 
 Route.get('/me', lambda request: {'name': request.user().name}).middleware('auth:api')
 Route.post('/posts', lambda request: {'ok': True}).middleware('auth:api', 'ability:posts:write')
 """)
     write(project, "routes/web.py", """
-from piravel import Route, Hash
+from venom import Route, Hash
 from app.Models import User
 
 def issue():
@@ -196,7 +196,7 @@ def test_passport_install_serves_the_token_endpoint(project, console):
     robotSecret = re.findall(r"Client secret \(shown once\):\s*(\S+)", out)[-1]  # the console output accumulates
 
     write(project, "routes/web.py", """
-from piravel import Hash, Passport, Route
+from venom import Hash, Passport, Route
 from app.Models import User
 
 Passport.routes()
@@ -204,7 +204,7 @@ Route.get('/seed', lambda: {'id': User.create({'name': 'Ada', 'email': 'ada@exam
                                                'password': Hash.make('secret-pass')}).id})
 """)
     write(project, "routes/api.py", """
-from piravel import Route
+from venom import Route
 Route.get('/me', lambda request: {'name': request.user().name}).middleware('auth:api')
 """)
     http = client(project, raise_server_exceptions=False)

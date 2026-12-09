@@ -3,13 +3,13 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "piravel"
+name = "venom-framework"
 version = "0.0.1"
 description = "Laravel for people who have never written Python."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
-authors = [{ name = "Piravel Contributors" }]
+authors = [{ name = "Venom Contributors" }]
 keywords = ["web", "framework", "laravel", "mvc", "orm", "beginner"]
 classifiers = [
   "Development Status :: 1 - Planning",
@@ -24,90 +24,90 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["piravel-console>=0.0.1,<0.1", "piravel-blade>=0.0.1,<0.1", "piravel-auth>=0.0.1,<0.1", "piravel-validation>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10"]
+dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.1,<0.1", "venom-auth>=0.0.1,<0.1", "venom-validator>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10"]
 
 [project.optional-dependencies]
 # The ORM is a package of its own, so any ORM can take its place (docs/design.md, section 16).
-# `piravel new` installs SnakeORM, the default, with the driver for the database you pick.
-snakeorm = ["snakeorm>=0.0.1,<0.1"]
-mysql = ["snakeorm[mysql]>=0.0.1,<0.1"]
-mariadb = ["snakeorm[mariadb]>=0.0.1,<0.1"]
-pgsql = ["snakeorm[pgsql]>=0.0.1,<0.1"]
-postgres = ["snakeorm[pgsql]>=0.0.1,<0.1"]
-all = ["snakeorm[all]>=0.0.1,<0.1"]
-dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "snakeorm>=0.0.1,<0.1"]
+# `venom new` installs VenomORM, the default, with the driver for the database you pick.
+venomorm = ["venom-orm>=0.0.1,<0.1"]
+mysql = ["venom-orm[mysql]>=0.0.1,<0.1"]
+mariadb = ["venom-orm[mariadb]>=0.0.1,<0.1"]
+pgsql = ["venom-orm[pgsql]>=0.0.1,<0.1"]
+postgres = ["venom-orm[pgsql]>=0.0.1,<0.1"]
+all = ["venom-orm[all]>=0.0.1,<0.1"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "venom-orm>=0.0.1,<0.1"]
 
-[project.entry-points."piravel.commands"]
-about = "piravel.console.commands.about:AboutCommand"
-serve = "piravel.console.commands.serve:ServeCommand"
-"route:list" = "piravel.console.commands.route_list:RouteListCommand"
-"make:seeder" = "piravel.console.commands.make.simple:MakeSeederCommand"
-"make:factory" = "piravel.console.commands.make.simple:MakeFactoryCommand"
-"tinker" = "piravel.console.commands.tinker:TinkerCommand"
-"make:component" = "piravel.console.commands.make.simple:MakeComponentCommand"
-"view:clear" = "piravel.console.commands.view:ViewClearCommand"
-"view:cache" = "piravel.console.commands.view:ViewCacheCommand"
-"key:generate" = "piravel.console.commands.auth:KeyGenerateCommand"
-"make:auth" = "piravel.console.commands.auth:MakeAuthCommand"
-"install:api" = "piravel.console.commands.auth:InstallApiCommand"
-"passport:install" = "piravel.console.commands.auth:PassportInstallCommand"
-"passport:client" = "piravel.console.commands.auth:PassportClientCommand"
-"auth:clear-resets" = "piravel.console.commands.auth:AuthClearResetsCommand"
-"session:table" = "piravel.console.commands.auth:SessionTableCommand"
-"make:mail" = "piravel.console.commands.mail:MakeMailCommand"
-"mail:publish" = "piravel.console.commands.mail:MailPublishCommand"
-"make:event" = "piravel.console.commands.events:MakeEventCommand"
-"make:listener" = "piravel.console.commands.events:MakeListenerCommand"
-"event:list" = "piravel.console.commands.events:EventListCommand"
-"cache:clear" = "piravel.console.commands.cache:CacheClearCommand"
-"cache:forget" = "piravel.console.commands.cache:CacheForgetCommand"
-"cache:table" = "piravel.console.commands.cache:CacheTableCommand"
-"make:job" = "piravel.console.commands.queue:MakeJobCommand"
-"queue:work" = "piravel.console.commands.queue:QueueWorkCommand"
-"queue:listen" = "piravel.console.commands.queue:QueueListenCommand"
-"queue:table" = "piravel.console.commands.queue:QueueTableCommand"
-"queue:failed-table" = "piravel.console.commands.queue:QueueFailedTableCommand"
-"queue:failed" = "piravel.console.commands.queue:QueueFailedCommand"
-"queue:retry" = "piravel.console.commands.queue:QueueRetryCommand"
-"queue:forget" = "piravel.console.commands.queue:QueueForgetCommand"
-"queue:flush" = "piravel.console.commands.queue:QueueFlushCommand"
-"queue:clear" = "piravel.console.commands.queue:QueueClearCommand"
-"queue:restart" = "piravel.console.commands.queue:QueueRestartCommand"
-"storage:link" = "piravel.console.commands.storage:StorageLinkCommand"
-"storage:unlink" = "piravel.console.commands.storage:StorageUnlinkCommand"
-"install:apache" = "piravel.console.commands.hosting:InstallApacheCommand"
-"make:notification" = "piravel.console.commands.notifications:MakeNotificationCommand"
-"notifications:table" = "piravel.console.commands.notifications:NotificationsTableCommand"
-"schedule:run" = "piravel.console.commands.schedule:ScheduleRunCommand"
-"schedule:list" = "piravel.console.commands.schedule:ScheduleListCommand"
-"schedule:work" = "piravel.console.commands.schedule:ScheduleWorkCommand"
-"schedule:test" = "piravel.console.commands.schedule:ScheduleTestCommand"
-"schedule:clear-cache" = "piravel.console.commands.schedule:ScheduleClearCacheCommand"
-"make:controller" = "piravel.console.commands.make.controller:MakeControllerCommand"
-"make:model" = "piravel.console.commands.make.model:MakeModelCommand"
-"make:migration" = "piravel.console.commands.make.migration:MakeMigrationCommand"
-"make:request" = "piravel.console.commands.make.simple:MakeRequestCommand"
-"make:resource" = "piravel.console.commands.make.simple:MakeResourceCommand"
-"make:policy" = "piravel.console.commands.make.simple:MakePolicyCommand"
-"make:middleware" = "piravel.console.commands.make.simple:MakeMiddlewareCommand"
-"make:command" = "piravel.console.commands.make.simple:MakeCommandCommand"
-"make:view" = "piravel.console.commands.make.simple:MakeViewCommand"
+[project.entry-points."venom.commands"]
+about = "venom.console.commands.about:AboutCommand"
+serve = "venom.console.commands.serve:ServeCommand"
+"route:list" = "venom.console.commands.route_list:RouteListCommand"
+"make:seeder" = "venom.console.commands.make.simple:MakeSeederCommand"
+"make:factory" = "venom.console.commands.make.simple:MakeFactoryCommand"
+"tinker" = "venom.console.commands.tinker:TinkerCommand"
+"make:component" = "venom.console.commands.make.simple:MakeComponentCommand"
+"view:clear" = "venom.console.commands.view:ViewClearCommand"
+"view:cache" = "venom.console.commands.view:ViewCacheCommand"
+"key:generate" = "venom.console.commands.auth:KeyGenerateCommand"
+"make:auth" = "venom.console.commands.auth:MakeAuthCommand"
+"install:api" = "venom.console.commands.auth:InstallApiCommand"
+"passport:install" = "venom.console.commands.auth:PassportInstallCommand"
+"passport:client" = "venom.console.commands.auth:PassportClientCommand"
+"auth:clear-resets" = "venom.console.commands.auth:AuthClearResetsCommand"
+"session:table" = "venom.console.commands.auth:SessionTableCommand"
+"make:mail" = "venom.console.commands.mail:MakeMailCommand"
+"mail:publish" = "venom.console.commands.mail:MailPublishCommand"
+"make:event" = "venom.console.commands.events:MakeEventCommand"
+"make:listener" = "venom.console.commands.events:MakeListenerCommand"
+"event:list" = "venom.console.commands.events:EventListCommand"
+"cache:clear" = "venom.console.commands.cache:CacheClearCommand"
+"cache:forget" = "venom.console.commands.cache:CacheForgetCommand"
+"cache:table" = "venom.console.commands.cache:CacheTableCommand"
+"make:job" = "venom.console.commands.queue:MakeJobCommand"
+"queue:work" = "venom.console.commands.queue:QueueWorkCommand"
+"queue:listen" = "venom.console.commands.queue:QueueListenCommand"
+"queue:table" = "venom.console.commands.queue:QueueTableCommand"
+"queue:failed-table" = "venom.console.commands.queue:QueueFailedTableCommand"
+"queue:failed" = "venom.console.commands.queue:QueueFailedCommand"
+"queue:retry" = "venom.console.commands.queue:QueueRetryCommand"
+"queue:forget" = "venom.console.commands.queue:QueueForgetCommand"
+"queue:flush" = "venom.console.commands.queue:QueueFlushCommand"
+"queue:clear" = "venom.console.commands.queue:QueueClearCommand"
+"queue:restart" = "venom.console.commands.queue:QueueRestartCommand"
+"storage:link" = "venom.console.commands.storage:StorageLinkCommand"
+"storage:unlink" = "venom.console.commands.storage:StorageUnlinkCommand"
+"install:apache" = "venom.console.commands.hosting:InstallApacheCommand"
+"make:notification" = "venom.console.commands.notifications:MakeNotificationCommand"
+"notifications:table" = "venom.console.commands.notifications:NotificationsTableCommand"
+"schedule:run" = "venom.console.commands.schedule:ScheduleRunCommand"
+"schedule:list" = "venom.console.commands.schedule:ScheduleListCommand"
+"schedule:work" = "venom.console.commands.schedule:ScheduleWorkCommand"
+"schedule:test" = "venom.console.commands.schedule:ScheduleTestCommand"
+"schedule:clear-cache" = "venom.console.commands.schedule:ScheduleClearCacheCommand"
+"make:controller" = "venom.console.commands.make.controller:MakeControllerCommand"
+"make:model" = "venom.console.commands.make.model:MakeModelCommand"
+"make:migration" = "venom.console.commands.make.migration:MakeMigrationCommand"
+"make:request" = "venom.console.commands.make.simple:MakeRequestCommand"
+"make:resource" = "venom.console.commands.make.simple:MakeResourceCommand"
+"make:policy" = "venom.console.commands.make.simple:MakePolicyCommand"
+"make:middleware" = "venom.console.commands.make.simple:MakeMiddlewareCommand"
+"make:command" = "venom.console.commands.make.simple:MakeCommandCommand"
+"make:view" = "venom.console.commands.make.simple:MakeViewCommand"
 
-[project.entry-points."piravel.command_providers"]
-project = "piravel.console.project:registerProjectCommands"
+[project.entry-points."venom.command_providers"]
+project = "venom.console.project:registerProjectCommands"
 
 [project.urls]
-Homepage = "https://github.com/Laozofficial/piravel"
+Homepage = "https://github.com/Laozofficial/venom"
 
 [tool.hatch.build.targets.wheel]
-packages = ["piravel"]
+packages = ["venom"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-# N: pep8-naming is deliberately off. Piravel's public API is camelCase and uses `this`.
+# N: pep8-naming is deliberately off. Venom's public API is camelCase and uses `this`.
 select = ["E", "F", "W", "I"]
 ignore = ["E741"]
 

@@ -7,19 +7,19 @@ import textwrap
 import pytest
 from starlette.testclient import TestClient
 
-BLOCK_SNAKEORM = """
+BLOCK_VENOMORM = """
 import sys
 from importlib.abc import MetaPathFinder
 
 
-class NoSnakeorm(MetaPathFinder):
+class NoVenomorm(MetaPathFinder):
     def find_spec(self, name, path=None, target=None):
-        if name == "snakeorm" or name.startswith("snakeorm."):
+        if name == "venomorm" or name.startswith("venomorm."):
             raise ModuleNotFoundError(f"No module named {name!r}", name=name)
         return None
 
 
-sys.meta_path.insert(0, NoSnakeorm())
+sys.meta_path.insert(0, NoVenomorm())
 """
 
 
@@ -29,35 +29,35 @@ def write(project, relativePath, content):
     file.write_text(textwrap.dedent(content), encoding="utf-8")
 
 
-def test_an_app_boots_and_serves_without_snakeorm(project):
-    write(project, "bootstrap/providers.py", "dontDiscover = ['snakeorm']\nproviders = []\n")
+def test_an_app_boots_and_serves_without_venomorm(project):
+    write(project, "bootstrap/providers.py", "dontDiscover = ['venomorm']\nproviders = []\n")
     write(project, "config/cache.py", "config = {'default': 'file', 'stores': {'file': {'driver': 'file', 'path': 'storage/framework/cache'}}}\n")
     write(project, "routes/web.py", """
-        from piravel import Cache, Route, view
+        from venom import Cache, Route, view
 
         Route.get('/', lambda: view('welcome', {'appName': 'NoOrm', 'message': Cache.remember('n', 60, lambda: 'cached')}))
     """)
-    script = BLOCK_SNAKEORM + textwrap.dedent(f"""
+    script = BLOCK_VENOMORM + textwrap.dedent(f"""
         from pathlib import Path
 
         from starlette.testclient import TestClient
 
-        from piravel.support.project import projectApplication
+        from venom.support.project import projectApplication
 
         app = projectApplication(Path({str(project)!r}), fresh=True).boot()
         response = TestClient(app.asgi()).get('/')
         assert response.status_code == 200, response.text
         assert 'NoOrm' in response.text and 'cached' in response.text, response.text
-        assert not any(name == 'snakeorm' or name.startswith('snakeorm.') for name in sys.modules)
-        print('served without snakeorm')
+        assert not any(name == 'venomorm' or name.startswith('venomorm.') for name in sys.modules)
+        print('served without venomorm')
     """)
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, cwd=str(project))
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "served without snakeorm" in result.stdout
+    assert "served without venomorm" in result.stdout
 
 
-def test_importing_piravel_does_not_import_an_orm():
-    script = "import sys, piravel, piravel_auth\nprint([name for name in sys.modules if name.startswith('snakeorm')])"
+def test_importing_venom_does_not_import_an_orm():
+    script = "import sys, venom, venom_auth\nprint([name for name in sys.modules if name.startswith('venomorm')])"
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "[]"
@@ -77,8 +77,8 @@ class Planet:
 
 
 def test_route_binding_works_for_any_class_with_resolve_route_binding(project):
-    from piravel import Route
-    from piravel.support.project import projectApplication
+    from venom import Route
+    from venom.support.project import projectApplication
 
     write(project, "bootstrap/providers.py", "dontDiscover = ['*']\nproviders = []\n")
     app = projectApplication(project, fresh=True).boot()
@@ -97,9 +97,9 @@ class RowMissing(Exception):
 
 
 def test_another_orms_not_found_exception_answers_404(project):
-    from piravel import Route
-    from piravel.http.exceptions import NotFound
-    from piravel.support.project import projectApplication
+    from venom import Route
+    from venom.http.exceptions import NotFound
+    from venom.support.project import projectApplication
 
     write(project, "bootstrap/providers.py", "dontDiscover = ['*']\nproviders = []\n")
     app = projectApplication(project, fresh=True).boot()
@@ -115,24 +115,24 @@ def test_another_orms_not_found_exception_answers_404(project):
 
 
 def test_a_database_feature_without_a_database_package_says_what_to_do(project):
-    from piravel.database import Database, NoDatabaseConfigured
-    from piravel.support.project import projectApplication
+    from venom.database import Database, NoDatabaseConfigured
+    from venom.support.project import projectApplication
 
     write(project, "bootstrap/providers.py", "dontDiscover = ['*']\nproviders = []\n")
     projectApplication(project, fresh=True).boot()
     assert not Database.hasConnections()
-    with pytest.raises(NoDatabaseConfigured, match="snakeorm.piravel.DatabaseServiceProvider"):
+    with pytest.raises(NoDatabaseConfigured, match="venomorm.venom.DatabaseServiceProvider"):
         Database.connection(needed="The database cache store")
     with pytest.raises(NoDatabaseConfigured):
         Database.refresher()
 
 
 def test_another_orm_plugs_in_through_its_own_provider(project):
-    from piravel.database import Database
-    from piravel.support.project import projectApplication
+    from venom.database import Database
+    from venom.support.project import projectApplication
 
     write(project, "app/Providers/FakeOrmProvider.py", """
-        from piravel.database import Database
+        from venom.database import Database
 
 
         class Table:
@@ -162,48 +162,48 @@ def test_another_orm_plugs_in_through_its_own_provider(project):
 
 
 def test_discovered_providers_load_unless_the_app_turns_them_off(project):
-    from piravel.foundation.application import discoverProviders
+    from venom.foundation.application import discoverProviders
 
-    assert any(provider.__module__ == "snakeorm.piravel" for provider in discoverProviders())
-    assert discoverProviders(["snakeorm"]) == []
+    assert any(provider.__module__ == "venomorm.venom" for provider in discoverProviders())
+    assert discoverProviders(["venomorm"]) == []
     assert discoverProviders(["*"]) == []
-    assert discoverProviders([], ["snakeorm.piravel.DatabaseServiceProvider"]) == []
+    assert discoverProviders([], ["venomorm.venom.DatabaseServiceProvider"]) == []
 
 
 @pytest.mark.parametrize("argv", [["make:model", "Post", "-m"], ["make:migration", "create_posts_table"],
                                   ["make:seeder", "PostSeeder"]])
-def test_orm_generators_refuse_when_the_app_turned_snakeorm_off(project, console, argv):
-    write(project, "bootstrap/providers.py", "dontDiscover = ['snakeorm']\nproviders = []\n")
+def test_orm_generators_refuse_when_the_app_turned_venomorm_off(project, console, argv):
+    write(project, "bootstrap/providers.py", "dontDiscover = ['venomorm']\nproviders = []\n")
     app, stdout, stderr = console
     assert app.run(argv) != 0
-    assert "turned SnakeORM off" in stdout.getvalue() + stderr.getvalue()
+    assert "turned VenomORM off" in stdout.getvalue() + stderr.getvalue()
     assert not (project / "app/Models/Post.py").exists()
     assert not (project / "database").exists()
 
 
-def test_orm_generators_refuse_when_snakeorm_is_not_installed(project, console, monkeypatch):
+def test_orm_generators_refuse_when_venomorm_is_not_installed(project, console, monkeypatch):
     import importlib.util
 
-    from piravel.console.commands import orm
+    from venom.console.commands import orm
 
     realFindSpec = importlib.util.find_spec
     monkeypatch.setattr(orm.importlib.util, "find_spec",
-                        lambda name, *rest: None if name == "snakeorm" else realFindSpec(name, *rest))
+                        lambda name, *rest: None if name == "venomorm" else realFindSpec(name, *rest))
     app, stdout, stderr = console
     assert app.run(["make:model", "Post"]) != 0
-    assert 'pip install "piravel[snakeorm]"' in stdout.getvalue() + stderr.getvalue()
+    assert 'pip install "venom-framework[venomorm]"' in stdout.getvalue() + stderr.getvalue()
     assert not (project / "app/Models/Post.py").exists()
 
 
-def test_orm_generators_run_when_the_app_lists_the_snakeorm_provider_itself(project, console):
+def test_orm_generators_run_when_the_app_lists_the_venomorm_provider_itself(project, console):
     write(project, "bootstrap/providers.py",
-          "dontDiscover = ['*']\nproviders = ['snakeorm.piravel.DatabaseServiceProvider']\n")
+          "dontDiscover = ['*']\nproviders = ['venomorm.venom.DatabaseServiceProvider']\n")
     app, _stdout, _stderr = console
     assert app.run(["make:model", "Post"]) == 0
     assert (project / "app/Models/Post.py").exists()
 
 
 def test_generators_that_do_not_touch_the_orm_still_run_without_it(project, console):
-    write(project, "bootstrap/providers.py", "dontDiscover = ['snakeorm']\nproviders = []\n")
+    write(project, "bootstrap/providers.py", "dontDiscover = ['venomorm']\nproviders = []\n")
     app, _stdout, _stderr = console
     assert app.run(["make:controller", "PostController"]) == 0
