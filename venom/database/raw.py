@@ -286,19 +286,73 @@ class DB:
             return Database.connection(name)
         return manager.connection(name)
 
+    @staticmethod
+    def select(sql: str, bindings: list | tuple = ()) -> list[dict[str, Any]]:
+        return DB.connection().select(sql, bindings)
 
-def _forward(method: str) -> Any:
-    def call(*arguments: Any, **options: Any) -> Any:
-        return getattr(DB.connection(), method)(*arguments, **options)
+    @staticmethod
+    def selectOne(sql: str, bindings: list | tuple = ()) -> dict[str, Any] | None:
+        return DB.connection().selectOne(sql, bindings)
 
-    call.__name__ = method
-    return staticmethod(call)
+    @staticmethod
+    def scalar(sql: str, bindings: list | tuple = ()) -> Any:
+        return DB.connection().scalar(sql, bindings)
 
+    @staticmethod
+    def insert(sql: str, bindings: list | tuple = ()) -> bool:
+        return DB.connection().insert(sql, bindings)
 
-for _method in ("select", "selectOne", "scalar", "insert", "insertGetId", "update", "delete", "statement",
-                "affectingStatement", "unprepared", "transaction", "beginTransaction", "commit", "rollBack",
-                "transactionLevel", "table"):
-    setattr(DB, _method, _forward(_method))
+    @staticmethod
+    def insertGetId(sql: str, bindings: list | tuple = (), sequence: str | None = None) -> Any:
+        return DB.connection().insertGetId(sql, bindings, sequence)
+
+    @staticmethod
+    def update(sql: str, bindings: list | tuple = ()) -> int:
+        return DB.connection().update(sql, bindings)
+
+    @staticmethod
+    def delete(sql: str, bindings: list | tuple = ()) -> int:
+        return DB.connection().delete(sql, bindings)
+
+    @staticmethod
+    def statement(sql: str, bindings: list | tuple = ()) -> bool:
+        return DB.connection().statement(sql, bindings)
+
+    @staticmethod
+    def affectingStatement(sql: str, bindings: list | tuple = ()) -> int:
+        return DB.connection().affectingStatement(sql, bindings)
+
+    @staticmethod
+    def unprepared(sql: str) -> bool:
+        return DB.connection().unprepared(sql)
+
+    @staticmethod
+    def transaction(callback: Callable[..., Any] | None = None, attempts: int = 1) -> Any:
+        if attempts != 1:
+            return DB.connection().transaction(callback, attempts)
+        return DB.connection().transaction(callback)
+
+    @staticmethod
+    def beginTransaction() -> None:
+        return DB.connection().beginTransaction()
+
+    @staticmethod
+    def commit() -> None:
+        return DB.connection().commit()
+
+    @staticmethod
+    def rollBack() -> None:
+        return DB.connection().rollBack()
+
+    @staticmethod
+    def transactionLevel() -> int:
+        return DB.connection().transactionLevel()
+
+    @staticmethod
+    def table(name: str, alias: str | None = None) -> Any:
+        if alias is not None:
+            return DB.connection().table(name, alias)
+        return DB.connection().table(name)
 
 
 def configureRawDatabase(settings: dict[str, Any] | None, basePath: Path | None) -> None:

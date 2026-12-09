@@ -835,7 +835,8 @@ _RETURNS_STRING = {"replace", "swap", "after", "afterLast", "before", "beforeLas
                    "ascii", "slug", "squish", "trim", "ltrim", "rtrim", "reverse", "limit", "words", "substr", "substrReplace", "take",
                    "chopStart", "chopEnd", "start", "finish", "wrap", "unwrap", "padBoth", "padLeft", "padRight", "mask", "replaceArray",
                    "replaceFirst", "replaceLast", "replaceStart", "replaceEnd", "replaceMatches", "remove", "match", "deduplicate",
-                   "wordWrap", "toBase64", "fromBase64", "excerpt"}
+                   "wordWrap", "toBase64", "fromBase64", "excerpt", "numbers", "repeat", "transliterate",
+                   "markdown", "inlineMarkdown"}
 _SUBJECT_LAST = {"swap", "replace", "replaceArray", "replaceFirst", "replaceLast", "replaceStart", "replaceEnd", "replaceMatches",
                  "remove", "match", "matchAll", "isMatch", "is_"}
 

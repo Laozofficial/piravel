@@ -6,10 +6,31 @@ Every release of venom is listed here, newest first. The format follows
 (`0.x` now, `1.x` after 1.0) and each one is tagged, so any version can be installed,
 read and patched:
 
-    pip install "venom-framework==0.0.4"
+    pip install "venom-framework==0.0.5"
     git checkout v0.0.1
 
 ## [Unreleased]
+
+## [0.0.5] - 2026-12-10
+
+### Added
+
+- Encryption: `Crypt.encrypt` / `decrypt` (any JSON value), `Crypt.encryptString` / `decryptString`, the
+  `encrypt()` and `decrypt()` helpers, `Encrypter` and `ctx.Crypt`. AES-256-CBC with an HMAC by default
+  (AES-128-CBC, AES-256-GCM and AES-128-GCM through `config('app.cipher')`), under `APP_KEY`, with
+  `APP_PREVIOUS_KEYS` for key rotation. The payload is Laravel's, so `encryptString` values move between
+  a Laravel app and a Venom app that share a key. Adds the `cryptography` package as a dependency.
+
+### Fixed
+
+- Editors and type checkers see each `ctx` type as the object it injects: `auth: ctx.Auth` knows
+  `auth.user()`, `ctx.Db` knows `db.table()`. They reported "Attribute user is unknown". The run-time
+  marker classes moved to `venom.ctx_markers`.
+- The `DB` facade's methods (`select`, `table`, `transaction`, ...) are written out, so editors know them.
+- `Carbon.add(1, 'centuries')` and `startOf('centuries')` work.
+- The fluent `numbers`, `repeat`, `transliterate`, `markdown` and `inlineMarkdown` return a Stringable,
+  so a chain goes on.
+- Requires venom-auth 0.0.3.
 
 ## [0.0.4] - 2026-12-09
 
@@ -67,7 +88,8 @@ read and patched:
 
 The first release. The framework. `response().view(name, data, status)` renders the view with any status.
 
-[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.4...0.x
+[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.5...0.x
+[0.0.5]: https://github.com/Laozofficial/venom/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/Laozofficial/venom/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/Laozofficial/venom/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/Laozofficial/venom/compare/v0.0.1...v0.0.2
