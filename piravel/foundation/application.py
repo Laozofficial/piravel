@@ -102,6 +102,7 @@ class Application:
         this._configureEvents()
         this._configureDatabase()
         this._configureCache()
+        this._configureStorage()
         setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
         this._configureSessions()
         this._configureAuth()
@@ -169,6 +170,11 @@ class Application:
 
         bootCache(this)
         RateLimiter.reset()
+
+    def _configureStorage(this) -> None:
+        from piravel.storage import bootStorage
+
+        bootStorage(this)
 
     def _configureSessions(this) -> None:
         from piravel.session import SessionManager
@@ -241,6 +247,12 @@ class Application:
             StarletteRoute(route.uri, this._endpoint(route), methods=route.methods, name=route.routeName)
             for route in Route.router.routes
         ]
+        # A local disk with `serve` on is served at its url, so storage:link is not needed in development
+        from piravel.storage import Storage
+
+        for urlPath, disk in Storage.manager.servedDisks():
+            if urlPath != "/":
+                routes.append(Mount(urlPath, StaticFiles(directory=disk.path(), check_dir=False), name=f"disk.{disk.name}"))
         # Files in public/ are served as they are, the way a web server would in front of Laravel.
         if this.publicPath().is_dir():
             routes.append(Mount("/", StaticFiles(directory=str(this.publicPath()), check_dir=False), name="public"))
