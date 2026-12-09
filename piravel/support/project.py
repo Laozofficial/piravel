@@ -25,9 +25,11 @@ def basePath(start: str | os.PathLike | None = None) -> Path:
     )
 
 
-def bootApplication(start: str | os.PathLike | None = None):
-    """The project's Application, booted: config loaded, database configured, routes registered.
-    Uses bootstrap/app.py when the project has one so commands and the server share one object."""
+def projectApplication(start: str | os.PathLike | None = None, fresh: bool = False):
+    """The project's Application, not booted yet. bootstrap/app.py builds it when the project has
+    one, so the server, commands and tests all get the same middleware, providers and settings.
+    fresh=True runs bootstrap/app.py again for a brand-new Application, as every test needs: a
+    booted app keeps the config (and database) it booted with."""
     import importlib
     import sys
 
@@ -36,9 +38,22 @@ def bootApplication(start: str | os.PathLike | None = None):
     root = basePath(start)
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
-    if (root / "bootstrap" / "app.py").is_file():
+    bootstrapFile = root / "bootstrap" / "app.py"
+    if bootstrapFile.is_file():
+        cached = sys.modules.get("bootstrap.app")
+        cachedFile = getattr(cached, "__file__", None)
+        if cached is not None and (fresh or cachedFile is None or Path(cachedFile).resolve() != bootstrapFile.resolve()):
+            # Another project's bootstrap (one test run can see several projects): load this one
+            for name in [name for name in sys.modules if name == "bootstrap" or name.startswith("bootstrap.")]:
+                del sys.modules[name]
         bootstrap = importlib.import_module("bootstrap.app")
         application = getattr(bootstrap, "app", None)
         if isinstance(application, Application):
-            return application.boot()
-    return Application(root).boot()
+            return application
+    return Application(root)
+
+
+def bootApplication(start: str | os.PathLike | None = None):
+    """The project's Application, booted: config loaded, database configured, routes registered.
+    Uses bootstrap/app.py when the project has one so commands and the server share one object."""
+    return projectApplication(start).boot()

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qsl
 
 
 class Request:
@@ -21,8 +21,9 @@ class Request:
         this.headers: dict[str, str] = {
             name.decode("latin-1").lower(): value.decode("latin-1") for name, value in scope.get("headers", [])
         }
-        this._query = {name: values[-1] if len(values) == 1 else values for name, values in
-                       parse_qs(scope.get("query_string", b"").decode("utf-8"), keep_blank_values=True).items()}
+        from piravel.http.multipart import parseFormPairs
+
+        this._query = parseFormPairs(parse_qsl(scope.get("query_string", b"").decode("utf-8"), keep_blank_values=True))
         this._body: dict[str, Any] | None = None
         this._files: dict[str, Any] | None = None
         this.attributes: dict[str, Any] = {}
@@ -64,8 +65,9 @@ class Request:
                     except ValueError:
                         this._body = {}
                 elif "application/x-www-form-urlencoded" in this.header("content-type", ""):
-                    parsed = parse_qs(this.body.decode("utf-8"), keep_blank_values=True)
-                    this._body = {name: values[-1] if len(values) == 1 else values for name, values in parsed.items()}
+                    from piravel.http.multipart import parseFormPairs
+
+                    this._body = parseFormPairs(parse_qsl(this.body.decode("utf-8"), keep_blank_values=True))
                 elif "multipart/form-data" in this.header("content-type", ""):
                     from piravel.http.multipart import parseMultipart
 

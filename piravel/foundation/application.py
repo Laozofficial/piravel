@@ -38,7 +38,7 @@ from piravel.http.middleware import MiddlewareRegistry, Pipeline
 from piravel.http.request import Request
 from piravel.routing.route import Route, RouteDefinition
 from piravel.support.config import config, loadDefaults, loadFromFolder
-from piravel.support.env import loadEnv
+from piravel.support.env import env, loadEnv
 from piravel.view import setViewPaths
 
 _current: "Application | None" = None
@@ -181,7 +181,9 @@ class Application:
         """config/database.py in, DB.connection() out. A relative SQLite path is inside the project."""
         settings = config("database")
         if not isinstance(settings, dict) or not settings.get("connections"):
-            settings = {"default": "sqlite", "connections": {"sqlite": {"driver": "sqlite", "database": "database/database.sqlite"}}}
+            # No config/database.py: SQLite, still steered by DB_DATABASE like the published config
+            settings = {"default": "sqlite", "connections": {"sqlite": {
+                "driver": "sqlite", "database": env("DB_DATABASE", "database/database.sqlite")}}}
         connections = {}
         for name, options in settings["connections"].items():
             options = dict(options)
@@ -192,6 +194,14 @@ class Application:
             connections[name] = options
         DB.purge()
         DB.configure({**settings, "connections": connections})
+        # Model dates are Carbon in the app timezone, as in Laravel: $post->created_at->diffForHumans().
+        # Timestamps come from Carbon.now(), so Carbon.setTestNow() freezes them too.
+        from snakeorm import useDateClass, useNow
+
+        from piravel.support.carbon import Carbon, fromStorage
+
+        useDateClass(fromStorage)
+        useNow(Carbon.now)
 
     def _configureCache(this) -> None:
         from piravel.cache import bootCache

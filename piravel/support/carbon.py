@@ -906,3 +906,9 @@ def today(tz: Any = None) -> Carbon:
 
 
 __all__ = ["Carbon", "now", "today", "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"]
+
+
+def fromStorage(value: dt.datetime) -> Carbon:
+    """A date read from the database as a Carbon. Stored dates carry no zone (Laravel writes
+    `Y-m-d H:i:s` in the app timezone), so a naive one is read in config('app.timezone')."""
+    return Carbon.instance(value if value.tzinfo else value.replace(tzinfo=_defaultZone()))

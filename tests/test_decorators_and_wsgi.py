@@ -112,3 +112,42 @@ def test_install_apache_writes_the_cgi_script_and_htaccess_files(project, consol
     # A second run keeps what is there
     assert app.run(["install:apache"]) == 0
     assert "already exists" in stdout.getvalue()
+
+
+def test_model_dates_are_carbon_in_the_app_timezone_and_follow_test_now(project):
+    from snakeorm import Model, Schema
+
+    from piravel.support.carbon import Carbon
+
+    Application(project).boot()
+    with Schema.create("notes") as table:
+        table.id()
+        table.string("title")
+        table.timestamps()
+
+    class Note(Model):
+        fillable = ["title"]
+
+    Carbon.setTestNow(Carbon.parse("2026-01-15 10:00:00"))
+    try:
+        note = Note.create({"title": "Hello"})
+        fresh = Note.find(note.id)
+        assert isinstance(fresh.created_at, Carbon)
+        assert fresh.created_at.toDateTimeString() == "2026-01-15 10:00:00"
+        Carbon.setTestNow(Carbon.parse("2026-01-15 12:00:00"))
+        assert fresh.created_at.diffForHumans() == "2 hours ago"
+    finally:
+        Carbon.setTestNow(None)
+
+
+def test_form_and_query_input_follow_php_rules():
+    from piravel.http.request import Request
+
+    body = b"published=0&published=1&tags[]=a&tags[]=b&user[name]=Ada&user[role]=admin"
+    scope = {"type": "http", "method": "POST", "path": "/", "query_string": b"sort=old&sort=new&ids[]=1&ids[]=2",
+             "headers": [(b"content-type", b"application/x-www-form-urlencoded")]}
+    request = Request(scope, body)
+    assert request.input("published") == "1"
+    assert request.input("tags") == ["a", "b"]
+    assert request.input("user") == {"name": "Ada", "role": "admin"}
+    assert request.query("sort") == "new" and request.query("ids") == ["1", "2"]

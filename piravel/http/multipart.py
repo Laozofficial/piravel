@@ -1,6 +1,7 @@
 """multipart/form-data, parsed by hand: fields and uploaded files from a browser form.
 
-Repeated names and `name[]` become lists. Nothing is written to disk; an upload lives in
+Field names follow PHP's rules, as Laravel apps expect: `name[]` collects a list, `user[name]`
+nests, and a repeated plain name keeps its last value. Nothing is written to disk; an upload lives in
 memory until the controller stores it (`request.file('avatar').store('avatars')`).
 """
 
@@ -38,9 +39,9 @@ def parseMultipart(body: bytes, contentType: str) -> tuple[dict[str, Any], dict[
             if filename == "" and not content:
                 continue
             upload = UploadedFile(filename, content, headers.get("content-type") or None)
-            _store(files, name, upload)
+            storeInput(files, name, upload)
         else:
-            _store(fields, name, content.decode("utf-8", "replace"))
+            storeInput(fields, name, content.decode("utf-8", "replace"))
     return fields, files
 
 
@@ -65,9 +66,10 @@ def _dispositionValue(disposition: str, key: str) -> str | None:
     return value.replace('\\"', '"').strip()
 
 
-def _store(target: dict[str, Any], name: str, value: Any) -> None:
-    """`tags[]` and repeated names collect into lists; `user[name]` nests."""
-    if name.endswith("[]"):
+def storeInput(target: dict[str, Any], name: str, value: Any) -> None:
+    """PHP's form rules: `tags[]` collects into a list, `user[name]` nests, and a repeated plain
+    name keeps its last value, so a hidden `published=0` before a checked `published=1` reads 1."""
+    if name.endswith("[]") and "[" not in name[:-2]:
         target.setdefault(name[:-2], []).append(value)
         return
     nested = re.fullmatch(r"([^\[\]]+)((?:\[[^\[\]]*\])+)", name)
@@ -82,8 +84,12 @@ def _store(target: dict[str, Any], name: str, value: Any) -> None:
         else:
             current[last] = value
         return
-    if name in target:
-        existing = target[name]
-        target[name] = existing + [value] if isinstance(existing, list) else [existing, value]
-    else:
-        target[name] = value
+    target[name] = value
+
+
+def parseFormPairs(pairs: list[tuple[str, str]]) -> dict[str, Any]:
+    """A query string or urlencoded body, as decoded (name, value) pairs, into Laravel's input shape."""
+    values: dict[str, Any] = {}
+    for name, value in pairs:
+        storeInput(values, name, value)
+    return values
