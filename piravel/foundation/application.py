@@ -127,6 +127,7 @@ class Application:
         this._configureQueue()
         this._configureNotifications()
         this._configureTranslation()
+        this._configurePagination()
         Route.router.reset()
         this._pipelines = {}
         this.providers = this._loadProviders()
@@ -150,6 +151,11 @@ class Application:
         this.middleware.alias(ALIASES)
         this.middleware.alias("csrf", VerifyCsrfToken)
         this.middleware.alias("throttle", ThrottleRequests)
+
+    def _configurePagination(this) -> None:
+        from piravel.http.resources import bootPagination
+
+        bootPagination(this)
 
     def _configureTranslation(this) -> None:
         from piravel.translation import bootTranslation
@@ -520,7 +526,13 @@ def _toResponse(result: Any) -> Response:
     if result is None:
         return Response(status_code=200)
     if isinstance(result, (dict, list)):
-        return JSONResponse(result)
+        from piravel.http.resources import PiravelJsonResponse
+
+        return PiravelJsonResponse(result)
+    if hasattr(result, "toArray") or hasattr(result, "toDict"):
+        from piravel.http.resources import PiravelJsonResponse
+
+        return PiravelJsonResponse(result, status_code=201 if getattr(result, "wasRecentlyCreated", False) else 200)
     if isinstance(result, bytes):
         return Response(result)
     if isinstance(result, tuple) and len(result) == 2:

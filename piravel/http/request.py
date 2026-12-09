@@ -164,6 +164,23 @@ class Request:
     def url(this) -> str:
         return this.path
 
+    def root(this) -> str:
+        """Scheme and host of the request: https://example.com. Behind a proxy, X-Forwarded-Proto and -Host win."""
+        scheme = (this.headers.get("x-forwarded-proto") or this.scope.get("scheme") or "http").split(",")[0].strip()
+        host = (this.headers.get("x-forwarded-host") or this.headers.get("host") or "").split(",")[0].strip()
+        if not host:
+            server = this.scope.get("server")
+            if server:
+                hostName, port = server[0], server[1]
+                defaultPort = {"http": 80, "https": 443}.get(scheme)
+                host = hostName if port in (None, defaultPort) else f"{hostName}:{port}"
+            else:
+                return ""
+        return f"{scheme}://{host}"
+
+    def schemeAndHttpHost(this) -> str:
+        return this.root()
+
     def fullUrl(this) -> str:
         qs = this.scope.get("query_string", b"").decode()
         return this.path + (f"?{qs}" if qs else "")

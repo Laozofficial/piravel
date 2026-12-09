@@ -69,6 +69,7 @@ from piravel.foundation.context import Context, context
 from piravel.foundation.controller import Controller
 from piravel.foundation.provider import ServiceProvider
 from piravel.http.client import Http
+from piravel.http.resources import AnonymousResourceCollection, JsonResource, MissingValue, ResourceCollection
 from piravel.http.exceptions import HttpException, abort, abortIf, abortUnless
 from piravel.http.middleware import Middleware
 from piravel.http.request import Request
@@ -114,6 +115,10 @@ __all__ = [
     "Artisan",
     "Schedule",
     "Http",
+    "JsonResource",
+    "ResourceCollection",
+    "AnonymousResourceCollection",
+    "MissingValue",
     "Factory",
     "HasFactory",
     "Sequence",

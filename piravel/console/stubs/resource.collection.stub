@@ -1,0 +1,10 @@
+from piravel import ResourceCollection, public
+
+
+class {{ class }}(ResourceCollection):
+    # collects = {{ resource }}   # the resource each item is wrapped in; guessed from the class name
+
+    @public
+    def toArray(this, request):
+        """The list this API returns. Pagination links and meta are added for a paginator."""
+        return super().toArray(request)

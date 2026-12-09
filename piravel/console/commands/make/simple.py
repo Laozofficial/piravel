@@ -15,14 +15,23 @@ class MakeRequestCommand(GeneratorCommand):
 
 
 class MakeResourceCommand(GeneratorCommand):
-    signature = "make:resource {name : The name of the API resource} {--force : Overwrite if it exists}"
+    signature = (
+        "make:resource {name : The name of the API resource}"
+        " {--c|collection : Create a resource collection}"
+        " {--force : Overwrite if it exists}"
+    )
     description = "Create a new API resource"
     type = "Resource"
     folder = ("app", "Http", "Resources")
     suffix = "Resource"
 
     def handle(this) -> int:
-        return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "resource.stub", {}) else 1
+        name = this.argument("name")
+        if this.option("collection") or name.endswith("Collection"):
+            className = name if name.endswith("Collection") else name + "Collection"
+            resource = className[: -len("Collection")] + "Resource"
+            return 0 if this.writeClass(className, "resource.collection.stub", {"resource": resource}) else 1
+        return 0 if this.writeClass(this.qualifyClass(name), "resource.stub", {}) else 1
 
 
 class MakePolicyCommand(GeneratorCommand):
