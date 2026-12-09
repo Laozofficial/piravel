@@ -24,18 +24,18 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["piravel-console>=0.0.1", "piravel-blade>=0.0.1", "piravel-auth>=0.0.1", "piravel-validation>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10"]
+dependencies = ["piravel-console>=0.0.1,<0.1", "piravel-blade>=0.0.1,<0.1", "piravel-auth>=0.0.1,<0.1", "piravel-validation>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10"]
 
 [project.optional-dependencies]
 # The ORM is a package of its own, so any ORM can take its place (docs/design.md, section 16).
 # `piravel new` installs SnakeORM, the default, with the driver for the database you pick.
-snakeorm = ["snakeorm>=0.0.1"]
-mysql = ["snakeorm[mysql]>=0.0.1"]
-mariadb = ["snakeorm[mariadb]>=0.0.1"]
-pgsql = ["snakeorm[pgsql]>=0.0.1"]
-postgres = ["snakeorm[pgsql]>=0.0.1"]
-all = ["snakeorm[all]>=0.0.1"]
-dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "snakeorm>=0.0.1"]
+snakeorm = ["snakeorm>=0.0.1,<0.1"]
+mysql = ["snakeorm[mysql]>=0.0.1,<0.1"]
+mariadb = ["snakeorm[mariadb]>=0.0.1,<0.1"]
+pgsql = ["snakeorm[pgsql]>=0.0.1,<0.1"]
+postgres = ["snakeorm[pgsql]>=0.0.1,<0.1"]
+all = ["snakeorm[all]>=0.0.1,<0.1"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "snakeorm>=0.0.1,<0.1"]
 
 [project.entry-points."piravel.commands"]
 about = "piravel.console.commands.about:AboutCommand"
