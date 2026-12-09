@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from piravel.console.commands.auth import ProjectCommand
 from piravel.console.commands.make.generator import GeneratorCommand
+from piravel.console.commands.orm import RequiresSnakeorm
 
 
 class MakeNotificationCommand(GeneratorCommand):
@@ -45,7 +46,7 @@ def _words(name: str) -> list[str]:
     return re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", name)
 
 
-class NotificationsTableCommand(ProjectCommand):
+class NotificationsTableCommand(RequiresSnakeorm, ProjectCommand):
     signature = "notifications:table"
     description = "Create a migration for the notifications table"
 

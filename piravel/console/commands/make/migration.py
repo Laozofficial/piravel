@@ -2,9 +2,10 @@ import re
 from datetime import datetime
 
 from piravel.console.commands.make.generator import GeneratorCommand, studly
+from piravel.console.commands.orm import RequiresSnakeorm
 
 
-class MakeMigrationCommand(GeneratorCommand):
+class MakeMigrationCommand(RequiresSnakeorm, GeneratorCommand):
     signature = (
         "make:migration {name : The name of the migration, like create_posts_table}"
         " {--create= : The table to be created}"

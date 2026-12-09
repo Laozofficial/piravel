@@ -9,6 +9,7 @@ import time
 from piravel.console import Command
 from piravel.console.commands.auth import ProjectCommand
 from piravel.console.commands.make.generator import GeneratorCommand
+from piravel.console.commands.orm import RequiresSnakeorm
 from piravel.support.project import bootApplication
 
 
@@ -76,7 +77,7 @@ class QueueListenCommand(QueueWorkCommand):
     description = "Listen to a given queue (the same as queue:work here)"
 
 
-class QueueTableCommand(ProjectCommand):
+class QueueTableCommand(RequiresSnakeorm, ProjectCommand):
     signature = "queue:table"
     description = "Create a migration for the queue jobs database table"
 
@@ -85,7 +86,7 @@ class QueueTableCommand(ProjectCommand):
         return 0
 
 
-class QueueFailedTableCommand(ProjectCommand):
+class QueueFailedTableCommand(RequiresSnakeorm, ProjectCommand):
     signature = "queue:failed-table"
     description = "Create a migration for the failed queue jobs database table"
 

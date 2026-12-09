@@ -1,6 +1,7 @@
 """Generators that are one stub and one folder."""
 
 from piravel.console.commands.make.generator import GeneratorCommand, snake
+from piravel.console.commands.orm import RequiresSnakeorm
 
 
 class MakeRequestCommand(GeneratorCommand):
@@ -106,7 +107,7 @@ class MakeViewCommand(GeneratorCommand):
         return 0
 
 
-class MakeSeederCommand(GeneratorCommand):
+class MakeSeederCommand(RequiresSnakeorm, GeneratorCommand):
     signature = "make:seeder {name : The name of the seeder} {--force : Overwrite if it exists}"
     description = "Create a new seeder class"
     type = "Seeder"
@@ -141,7 +142,7 @@ class MakeComponentCommand(GeneratorCommand):
         return 0
 
 
-class MakeFactoryCommand(GeneratorCommand):
+class MakeFactoryCommand(RequiresSnakeorm, GeneratorCommand):
     signature = (
         "make:factory {name : The name of the factory}"
         " {--m|model= : The model the factory builds}"

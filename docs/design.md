@@ -206,7 +206,7 @@ person with no Python experience cannot complete it, nothing else matters yet.
 Build on, never expose: Starlette for ASGI and HTTP primitives. The CLI
 (piravel-console) and the ORM (SnakeORM) are Piravel's own packages, in their own
 repositories. An app imports each package by its own name (`from snakeorm import Model`),
-never through `piravel`, because any of them can be swapped out (section 16).
+never through `piravel`, so the ORM can be swapped out (section 16).
 
 SnakeORM talks to the DB-API drivers directly (sqlite3, PyMySQL, psycopg) through its own
 query and schema grammars, one per database, the way Eloquent sits on PDO. SQLAlchemy was
@@ -224,17 +224,21 @@ near-direct Eloquent port and is abandoned. Study both. The lesson is maintenanc
 and the lack of a beginner-first story, not that the idea is wrong. Rails taught a
 generation Ruby; Piravel's job is to do that for Python.
 
-## 16. Every package is swappable
+## 16. The ORM is swappable; Blade is not
 
-Piravel ships an ORM, a template engine, auth and validation, and each one is a default, not
-a requirement. Someone who prefers SQLAlchemy, Jinja2 or another mail library must be able to
-use it without forking the framework or carrying our package along unused.
+Piravel ships SnakeORM as its ORM, and it is a default, not a requirement. Someone who prefers
+SQLAlchemy or another ORM must be able to use it without forking the framework or carrying
+SnakeORM along unused.
+
+Blade is different. It is the one template engine, a hard dependency of the core, and there is
+no contract for other engines. Supporting several would cost far more than it gives a beginner,
+so it waits until there is a real need (decided 2026-12-09).
 
 The rules that make this true:
 
 - The core never imports a package it does not need to start. `pip install piravel` runs a
   web app with routes, controllers, middleware, sessions, cache, queues and mail with no ORM
-  installed. (Blade is still a hard dependency until the template engine gets its contract.)
+  installed.
 - Where the framework needs something from a package, it names a small contract and asks for
   whatever was registered for it. The package's bridge registers it. Nothing in the core
   checks `isinstance(x, snakeorm.Model)`.
@@ -242,15 +246,21 @@ The rules that make this true:
   `illuminate/database` holds Eloquent, the query builder, migrations, seeders, factories, the
   `migrate` commands and `DatabaseServiceProvider`. So SnakeORM holds its models, migrations,
   seeders, factories, its `migrate` and `db:seed` commands, and the
-  `snakeorm.piravel.DatabaseServiceProvider` that connects it to a Piravel app. (The `make:model`,
-  `make:migration`, `make:seeder` and `make:factory` generators are still in the core, writing
-  SnakeORM code; they move next.)
+  `snakeorm.piravel.DatabaseServiceProvider` that connects it to a Piravel app.
+- The generators stay in the core and write SnakeORM code. The ones that touch the ORM
+  (`make:model`, `make:migration`, `make:seeder`, `make:factory`, `make:auth`, `install:api`,
+  `passport:install`, `passport:client`, and the `session:table`, `cache:table`, `queue:table`,
+  `queue:failed-table` and `notifications:table` migrations) refuse to run, and say why, when
+  SnakeORM is not installed or the app turned it off with `dontDiscover`. The rest
+  (`make:controller`, `make:request`, `make:view`, ...) run with any ORM. Generators for other
+  ORMs and migration tools come later.
 - A bridge is a service provider. A package offers it through the `piravel.providers` entry
   point and Piravel loads it before the app's own, as Laravel's package discovery does; an app
   turns one off with `dontDiscover = ['snakeorm']` in `bootstrap/providers.py`, or lists a
   provider of its own there. A third-party bridge works the same way and gets no special treatment.
-- `piravel new` installs the default (`piravel[snakeorm]`, or the extra for the database picked),
-  so a beginner still gets a complete Laravel-shaped app on day one.
+- `piravel new` lists SnakeORM as the app's own dependency next to Piravel
+  (`dependencies = ["piravel", "snakeorm"]`, or `snakeorm[mysql]` and so on for the database
+  picked), so a beginner still gets a complete Laravel-shaped app on day one.
 
 The database contracts, in `piravel.contracts.database`:
 
@@ -277,7 +287,6 @@ The database contracts, in `piravel.contracts.database`:
 Sanctum and Passport store tokens through SnakeORM models, as Laravel's do through Eloquent, so
 piravel-auth loads them on first use and the rest of auth needs no ORM.
 
-Today SnakeORM is behind these contracts. Next come the template engine (a view engine per file
-extension, so `.jinja` files render with Jinja2), then auth's user providers and token
-storage, then validation.
+Today SnakeORM is behind these contracts. Next come generators for other ORMs and migration
+tools; auth's user providers and token storage, and validation, may follow.
 

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from piravel.console import Command
 from piravel.console.commands.make.generator import STUBS
+from piravel.console.commands.orm import RequiresSnakeorm
 from piravel.support.project import NotAProject, basePath, bootApplication
 
 
@@ -102,7 +103,7 @@ def generateKey() -> str:
     return "base64:" + base64.b64encode(secrets.token_bytes(32)).decode("ascii")
 
 
-class MakeAuthCommand(ProjectCommand):
+class MakeAuthCommand(RequiresSnakeorm, ProjectCommand):
     signature = ("make:auth {--views : Only write the views} {--no-views : Skip the views}"
                  " {--force : Overwrite existing files}")
     description = "Scaffold login, registration and password reset: controllers, views, routes and migrations"
@@ -156,7 +157,7 @@ class MakeAuthCommand(ProjectCommand):
         this.info("Added Auth.routes() to routes/web.py")
 
 
-class InstallApiCommand(ProjectCommand):
+class InstallApiCommand(RequiresSnakeorm, ProjectCommand):
     signature = "install:api {--force : Overwrite existing files}"
     description = "Set up Sanctum API tokens: the personal_access_tokens migration and the api guard"
 
@@ -182,7 +183,7 @@ class InstallApiCommand(ProjectCommand):
             this.info("Added the `api` guard (sanctum) to config/auth.py")
 
 
-class PassportInstallCommand(ProjectCommand):
+class PassportInstallCommand(RequiresSnakeorm, ProjectCommand):
     signature = "passport:install {--force : Overwrite existing files}"
     description = "Set up the Passport OAuth2 server: migrations, the api guard, a personal access client and a password grant client"
 
@@ -228,7 +229,7 @@ class PassportInstallCommand(ProjectCommand):
         this.comment("Add `Passport.routes()` to routes/web.py and HasPassportTokens to your User model.")
 
 
-class PassportClientCommand(ProjectCommand):
+class PassportClientCommand(RequiresSnakeorm, ProjectCommand):
     signature = ("passport:client {--name= : The client name} {--redirect= : The redirect URI(s), comma separated}"
                  " {--user= : The owning user id} {--public : A public client (PKCE, no secret)}"
                  " {--personal : A personal access client} {--password : A password grant client}")
@@ -268,7 +269,7 @@ class AuthClearResetsCommand(ProjectCommand):
         return 0
 
 
-class SessionTableCommand(ProjectCommand):
+class SessionTableCommand(RequiresSnakeorm, ProjectCommand):
     signature = "session:table"
     description = "Create a migration for the sessions database table"
 

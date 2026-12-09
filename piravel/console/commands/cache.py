@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from piravel.console import Command
 from piravel.console.commands.auth import ProjectCommand
+from piravel.console.commands.orm import RequiresSnakeorm
 from piravel.support.project import bootApplication
 
 
@@ -38,7 +39,7 @@ class CacheForgetCommand(Command):
         return 0
 
 
-class CacheTableCommand(ProjectCommand):
+class CacheTableCommand(RequiresSnakeorm, ProjectCommand):
     signature = "cache:table"
     description = "Create a migration for the cache database table"
 
