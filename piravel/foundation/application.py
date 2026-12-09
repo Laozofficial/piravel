@@ -67,6 +67,22 @@ class Application:
     def appPath(this, *parts: str) -> Path:
         return this.path("app", *parts)
 
+    def setLocale(this, locale: str) -> None:
+        from piravel.translation import Lang
+
+        Lang.setLocale(locale)
+
+    def getLocale(this) -> str:
+        from piravel.translation import Lang
+
+        return Lang.getLocale()
+
+    def currentLocale(this) -> str:
+        return this.getLocale()
+
+    def isLocale(this, locale: str) -> bool:
+        return this.getLocale() == locale
+
     def routesPath(this, *parts: str) -> Path:
         return this.path("routes", *parts)
 
@@ -110,6 +126,7 @@ class Application:
         this._configureMail()
         this._configureQueue()
         this._configureNotifications()
+        this._configureTranslation()
         Route.router.reset()
         this._pipelines = {}
         this.providers = this._loadProviders()
@@ -133,6 +150,11 @@ class Application:
         this.middleware.alias(ALIASES)
         this.middleware.alias("csrf", VerifyCsrfToken)
         this.middleware.alias("throttle", ThrottleRequests)
+
+    def _configureTranslation(this) -> None:
+        from piravel.translation import bootTranslation
+
+        bootTranslation(this)
 
     def _configureEvents(this) -> None:
         from piravel.events import bootEvents

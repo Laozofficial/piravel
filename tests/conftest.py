@@ -84,6 +84,7 @@ def console():
     from piravel.console.commands.notifications import MakeNotificationCommand, NotificationsTableCommand
     from piravel.console.commands.schedule import (ScheduleClearCacheCommand, ScheduleListCommand, ScheduleRunCommand,
                                                    ScheduleTestCommand, ScheduleWorkCommand)
+    from piravel.console.commands.make.simple import MakeFactoryCommand
     from piravel.console.commands.auth import (
         AuthClearResetsCommand,
         InstallApiCommand,
@@ -108,5 +109,6 @@ def console():
             MakeJobCommand, QueueWorkCommand, QueueListenCommand, QueueTableCommand, QueueFailedTableCommand,
             QueueFailedCommand, QueueRetryCommand, QueueForgetCommand, QueueFlushCommand, QueueClearCommand, QueueRestartCommand,
             StorageLinkCommand, StorageUnlinkCommand, MakeNotificationCommand, NotificationsTableCommand,
-            ScheduleRunCommand, ScheduleListCommand, ScheduleWorkCommand, ScheduleTestCommand, ScheduleClearCacheCommand)
+            ScheduleRunCommand, ScheduleListCommand, ScheduleWorkCommand, ScheduleTestCommand, ScheduleClearCacheCommand,
+            MakeFactoryCommand)
     return app, stdout, stderr

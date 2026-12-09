@@ -34,6 +34,9 @@ def _shareHelpers() -> None:
     Blade.share({name: getattr(helpers, name) for name in (
         "session", "auth", "old", "csrf_token", "csrf_field", "method_field", "route", "url")})
     Blade.share("config", config)
+    from piravel.translation import __, trans, trans_choice
+
+    Blade.share({"__": __, "trans": trans, "trans_choice": trans_choice})
 
 
 _shareHelpers()

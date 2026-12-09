@@ -131,3 +131,20 @@ class MakeComponentCommand(GeneratorCommand):
         this.info(f"Component [resources/views/components/{relativePath}] created successfully.")
         this.comment(f"Use it as <x-{name}>...</x-{name}>")
         return 0
+
+
+class MakeFactoryCommand(GeneratorCommand):
+    signature = (
+        "make:factory {name : The name of the factory}"
+        " {--m|model= : The model the factory builds}"
+        " {--force : Overwrite if it exists}"
+    )
+    description = "Create a new model factory"
+    type = "Factory"
+    folder = ("database", "factories")
+    suffix = "Factory"
+
+    def handle(this) -> int:
+        className = this.qualifyClass(this.argument("name"))
+        model = this.option("model") or className[: -len("Factory")]
+        return 0 if this.writeClass(className, "factory.stub", {"model": model}) else 1
