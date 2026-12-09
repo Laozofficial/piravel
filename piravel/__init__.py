@@ -45,6 +45,7 @@ from piravel.support.carbon import Carbon, now, today
 from piravel.support.str import Str, Stringable
 from piravel.translation import Lang, __, trans, trans_choice
 from piravel.support.collection import Collection
+from piravel.database.raw import DB
 from piravel.foundation.application import Application
 from piravel.foundation.context import Context, context
 from piravel.foundation.controller import Controller
@@ -86,7 +87,7 @@ _TOKEN_NAMES = {"HasApiTokens", "HasPassportTokens", "Passport", "Sanctum"}
 
 # The names that moved to the ORM package. `from piravel import Model` says where they went.
 _ORM_NAMES = {
-    "Attribute", "BelongsTo", "BelongsToMany", "Blueprint", "DB", "Factory", "HasFactory", "HasMany",
+    "Attribute", "BelongsTo", "BelongsToMany", "Blueprint", "Factory", "HasFactory", "HasMany",
     "HasManyThrough", "HasOne", "HasOneThrough", "Migration", "Migrator", "Model", "ModelNotFound",
     "MorphedByMany", "MorphMany", "MorphOne", "MorphTo", "MorphToMany", "Pivot", "Relation", "Schema", "Scope",
     "Seeder", "Sequence", "SoftDeletes", "fake",
@@ -106,7 +107,8 @@ def __getattr__(name: str):
         raise ImportError(
             f"{name} is not part of piravel: it comes from the ORM. With SnakeORM, Piravel's default, write "
             f"`from snakeorm import {name}` (pip install \"piravel[snakeorm]\"). Any other ORM works the same "
-            f"way, under its own name (docs/design.md, section 16).")
+            f"way, under its own name (docs/design.md, section 16). Without an ORM, `from piravel import DB` "
+            f"still runs raw SQL: DB.select('select * from users where id = ?', [1]).")
     raise AttributeError(f"module 'piravel' has no attribute {name!r}")
 
 
@@ -156,6 +158,7 @@ __all__ = [
     "Command",
     "Context",
     "Controller",
+    "DB",
     "Gate",
     "Hash",
     "HttpException",

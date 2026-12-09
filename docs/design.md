@@ -271,6 +271,12 @@ The database contracts, in `piravel.contracts.database`:
   `get`, `insert`, `update`, `delete`, `increment` and `transaction`. A bridge registers the
   resolver. Without one, those drivers explain which bridge to install, and the file, array and
   redis drivers keep working.
+- **Raw SQL.** `from piravel import DB` (`select`, `selectOne`, `scalar`, `insert`,
+  `insertGetId`, `update`, `delete`, `statement`, `unprepared`, `transaction`) works with no ORM:
+  the core opens the connections in `config/database.py` itself over the DB-API drivers, with `?`
+  placeholders everywhere. When an ORM registered a resolver, `DB` forwards to the ORM's
+  connection instead, so there is only ever one connection. The core has no query builder;
+  `DB.table()` needs an ORM.
 - **Route binding.** `def show(this, post: Post)` binds when `Post` has a
   `resolveRouteBinding(value, field=None)` class method, Laravel's own name. `None` becomes a
   404. Any ORM qualifies by adding that one method.
