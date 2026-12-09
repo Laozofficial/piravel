@@ -42,3 +42,23 @@ def test_stubs_import_only_what_they_use(project, console):
     assert factory.startswith("from piravel import Factory\n")
     migration = next((project / "database/migrations").glob("*create_posts_table.py")).read_text(encoding="utf-8")
     assert "from piravel.schema import id, timestamps\n" in migration
+
+
+def test_route_list_names_class_middleware_and_invokable_controllers(project, console):
+    app, stdout, _stderr = console
+    (project / "app/Http/Controllers/__init__.py").write_text("", encoding="utf-8")
+    assert app.run(["make:controller", "AboutController", "--invokable"]) == 0
+    assert app.run(["make:middleware", "AddResponseTime"]) == 0
+    (project / "routes/web.py").write_text(
+        "from piravel import Route\n"
+        "from app.Http.Controllers import AboutController\n"
+        "from app.Http.Middleware import AddResponseTime\n\n\n"
+        "@Route.fallback\n"
+        "def missing():\n"
+        "    return 'nothing here', 404\n\n\n"
+        "Route.get('/about', AboutController).middleware(AddResponseTime)\n", encoding="utf-8")
+    assert app.run(["route:list"]) == 0
+    row = next(line for line in stdout.getvalue().splitlines() if "/about" in line)
+    assert "AboutController" in row and "AddResponseTime" in row
+    from piravel import Route
+    assert Route.router.fallbackAction.__name__ == "missing"

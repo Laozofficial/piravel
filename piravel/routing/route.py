@@ -252,8 +252,10 @@ class Route:
         return ResourceRegistration(cls.router, name, controller, _API_ACTIONS)
 
     @classmethod
-    def fallback(cls, action: Action) -> None:
+    def fallback(cls, action: Action) -> Action:
+        """The route for URLs nothing else matched. Works as a decorator too: @Route.fallback"""
         cls.router.fallbackAction = action
+        return action
 
     @classmethod
     def prefix(cls, prefix: str) -> RouteGroup:
