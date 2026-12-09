@@ -109,6 +109,7 @@ class Application:
         this._configureValidation()
         this._configureMail()
         this._configureQueue()
+        this._configureNotifications()
         Route.router.reset()
         this._pipelines = {}
         this.providers = this._loadProviders()
@@ -197,6 +198,11 @@ class Application:
         from piravel.queue import bootQueue
 
         bootQueue(this)
+
+    def _configureNotifications(this) -> None:
+        from piravel.notifications import bootNotifications
+
+        bootNotifications(this)
 
     def _configureMail(this) -> None:
         from piravel.mail import bootMail
