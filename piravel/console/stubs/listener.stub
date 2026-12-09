@@ -1,0 +1,8 @@
+from piravel import public
+{{ eventImport }}
+
+class {{ class }}:
+    @public
+    def handle(this, event{{ eventHint }}):
+        """Handle the event."""
+        pass
