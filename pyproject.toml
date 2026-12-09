@@ -24,7 +24,7 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["piravel-console>=0.0.1", "snakeorm>=0.0.1", "piravel-blade>=0.0.1", "piravel-auth>=0.0.1", "piravel-validation>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30"]
+dependencies = ["piravel-console>=0.0.1", "snakeorm>=0.0.1", "piravel-blade>=0.0.1", "piravel-auth>=0.0.1", "piravel-validation>=0.0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10"]
 
 [project.optional-dependencies]
 # `piravel new` asks which database you use and installs the matching extra.
@@ -80,6 +80,7 @@ migrate = "piravel.console.commands.migrate:MigrateCommand"
 "queue:restart" = "piravel.console.commands.queue:QueueRestartCommand"
 "storage:link" = "piravel.console.commands.storage:StorageLinkCommand"
 "storage:unlink" = "piravel.console.commands.storage:StorageUnlinkCommand"
+"install:apache" = "piravel.console.commands.hosting:InstallApacheCommand"
 "make:notification" = "piravel.console.commands.notifications:MakeNotificationCommand"
 "notifications:table" = "piravel.console.commands.notifications:NotificationsTableCommand"
 "schedule:run" = "piravel.console.commands.schedule:ScheduleRunCommand"

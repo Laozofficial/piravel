@@ -81,6 +81,7 @@ def console():
                                                 QueueFlushCommand, QueueForgetCommand, QueueListenCommand, QueueRestartCommand,
                                                 QueueRetryCommand, QueueTableCommand, QueueWorkCommand)
     from piravel.console.commands.storage import StorageLinkCommand, StorageUnlinkCommand
+    from piravel.console.commands.hosting import InstallApacheCommand
     from piravel.console.commands.notifications import MakeNotificationCommand, NotificationsTableCommand
     from piravel.console.commands.schedule import (ScheduleClearCacheCommand, ScheduleListCommand, ScheduleRunCommand,
                                                    ScheduleTestCommand, ScheduleWorkCommand)
@@ -109,7 +110,7 @@ def console():
             EventListCommand, CacheClearCommand, CacheForgetCommand, CacheTableCommand,
             MakeJobCommand, QueueWorkCommand, QueueListenCommand, QueueTableCommand, QueueFailedTableCommand,
             QueueFailedCommand, QueueRetryCommand, QueueForgetCommand, QueueFlushCommand, QueueClearCommand, QueueRestartCommand,
-            StorageLinkCommand, StorageUnlinkCommand, MakeNotificationCommand, NotificationsTableCommand,
+            StorageLinkCommand, StorageUnlinkCommand, InstallApacheCommand, MakeNotificationCommand, NotificationsTableCommand,
             ScheduleRunCommand, ScheduleListCommand, ScheduleWorkCommand, ScheduleTestCommand, ScheduleClearCacheCommand,
             MakeFactoryCommand, TinkerCommand)
     return app, stdout, stderr
