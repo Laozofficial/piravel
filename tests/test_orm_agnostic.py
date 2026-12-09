@@ -168,3 +168,42 @@ def test_discovered_providers_load_unless_the_app_turns_them_off(project):
     assert discoverProviders(["snakeorm"]) == []
     assert discoverProviders(["*"]) == []
     assert discoverProviders([], ["snakeorm.piravel.DatabaseServiceProvider"]) == []
+
+
+@pytest.mark.parametrize("argv", [["make:model", "Post", "-m"], ["make:migration", "create_posts_table"],
+                                  ["make:seeder", "PostSeeder"]])
+def test_orm_generators_refuse_when_the_app_turned_snakeorm_off(project, console, argv):
+    write(project, "bootstrap/providers.py", "dontDiscover = ['snakeorm']\nproviders = []\n")
+    app, stdout, stderr = console
+    assert app.run(argv) != 0
+    assert "turned SnakeORM off" in stdout.getvalue() + stderr.getvalue()
+    assert not (project / "app/Models/Post.py").exists()
+    assert not (project / "database").exists()
+
+
+def test_orm_generators_refuse_when_snakeorm_is_not_installed(project, console, monkeypatch):
+    import importlib.util
+
+    from piravel.console.commands import orm
+
+    realFindSpec = importlib.util.find_spec
+    monkeypatch.setattr(orm.importlib.util, "find_spec",
+                        lambda name, *rest: None if name == "snakeorm" else realFindSpec(name, *rest))
+    app, stdout, stderr = console
+    assert app.run(["make:model", "Post"]) != 0
+    assert 'pip install "piravel[snakeorm]"' in stdout.getvalue() + stderr.getvalue()
+    assert not (project / "app/Models/Post.py").exists()
+
+
+def test_orm_generators_run_when_the_app_lists_the_snakeorm_provider_itself(project, console):
+    write(project, "bootstrap/providers.py",
+          "dontDiscover = ['*']\nproviders = ['snakeorm.piravel.DatabaseServiceProvider']\n")
+    app, _stdout, _stderr = console
+    assert app.run(["make:model", "Post"]) == 0
+    assert (project / "app/Models/Post.py").exists()
+
+
+def test_generators_that_do_not_touch_the_orm_still_run_without_it(project, console):
+    write(project, "bootstrap/providers.py", "dontDiscover = ['snakeorm']\nproviders = []\n")
+    app, _stdout, _stderr = console
+    assert app.run(["make:controller", "PostController"]) == 0

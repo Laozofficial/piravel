@@ -1,7 +1,8 @@
 from piravel.console.commands.make.generator import GeneratorCommand, plural, snake
+from piravel.console.commands.orm import RequiresSnakeorm
 
 
-class MakeModelCommand(GeneratorCommand):
+class MakeModelCommand(RequiresSnakeorm, GeneratorCommand):
     signature = (
         "make:model {name : The name of the model}"
         " {--m|migration : Create a new migration file for the model}"

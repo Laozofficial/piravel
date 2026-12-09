@@ -37,9 +37,10 @@ A Laravel developer relearns exactly one rule: `public function name()` becomes
 
 ## What makes it different
 
-- **One obvious default, nothing locked in.** A new project comes with SnakeORM and Blade, so there
-  is nothing to choose. Each is a package of its own that the core reaches through a small contract,
-  so any other ORM can take its place ([docs/design.md](docs/design.md), section 16).
+- **One obvious default.** A new project comes with SnakeORM and Blade, so there is nothing to
+  choose. Blade is the template engine. SnakeORM is a package of its own that the core reaches
+  through a small contract, so another ORM can take its place ([docs/design.md](docs/design.md),
+  section 16); the `make:model`-style generators write SnakeORM code and need it installed.
 - **Generators write the first version of everything.** `piravel make:model Post --all`
   produces a model, migration, controller, requests, resource and policy that already work.
 - **Declarative where Python would be verbose.** Models and create-migrations have no
@@ -237,7 +238,10 @@ class MyOrmServiceProvider:
         pass
 ```
 
-List it in `bootstrap/providers.py` and add `dontDiscover = ['snakeorm']` (or uninstall snakeorm). A project's
+List it in `bootstrap/providers.py` and add `dontDiscover = ['snakeorm']` (or uninstall snakeorm).
+The generators that write ORM code (`make:model`, `make:migration`, `make:seeder`, `make:factory`,
+`make:auth` and the `*:table` migrations) then refuse to run, since they only write SnakeORM code
+for now; `make:controller` and the other generators keep working. A project's
 own commands, the closures in `routes/console.py` and the classes in `app/Console/Commands`,
 register themselves when the console starts inside the project.
 
