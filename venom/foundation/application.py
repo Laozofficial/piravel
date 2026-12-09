@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request as StarletteRequest
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
@@ -36,6 +37,7 @@ from venom.database.raw import configureRawDatabase
 from venom.foundation.context import Context
 from venom.http.cookies import CookieJar
 from venom.http.exceptions import NotFound, RecordNotFoundException
+from venom.http.method_spoofing import MethodSpoofing
 from venom.http.middleware import MiddlewareRegistry, Pipeline
 from venom.http.request import Request
 from venom.routing.route import Route, RouteDefinition
@@ -292,7 +294,8 @@ class Application:
                                        Route.router.fallbackAction, middlewares=["web"])
             routes.append(StarletteRoute(fallback.uri, this._endpoint(fallback), methods=fallback.methods))
         # Starlette's own debug page is off: Venom renders its teaching page from _serverError instead.
-        return Starlette(debug=False, routes=routes,
+        # Forms post _method=PUT/PATCH/DELETE; MethodSpoofing routes them by that method, before routing.
+        return Starlette(debug=False, routes=routes, middleware=[Middleware(MethodSpoofing)],
                          exception_handlers={404: this._notFound, 405: this._notFound,
                                              Exception: this._serverError})
 
