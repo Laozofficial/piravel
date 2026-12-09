@@ -244,6 +244,18 @@ class Application:
         if api.is_file():
             with Route.prefix("api").middleware("api").group():
                 runpy.run_path(str(api), run_name="routes.api")
+        this._loadConsoleRoutes()
+
+    def _loadConsoleRoutes(this) -> None:
+        """routes/console.py: Artisan closure commands and the Schedule."""
+        from piravel.console.artisan import Artisan
+        from piravel.console.scheduling import bootSchedule
+
+        Artisan.reset()
+        bootSchedule(this)
+        console = this.routesPath("console.py")
+        if console.is_file():
+            runpy.run_path(str(console), run_name="routes.console")
 
     # Serving -----------------------------------------------------------------------------------------
 
