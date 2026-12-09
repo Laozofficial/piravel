@@ -101,6 +101,7 @@ class Application:
         this._configureLogging()
         this._configureEvents()
         this._configureDatabase()
+        this._configureCache()
         setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
         this._configureSessions()
         this._configureAuth()
@@ -124,8 +125,11 @@ class Application:
 
         this.middleware.group("web", [StartSession, VerifyCsrfToken])
         this.middleware.group("api", [])
+        from piravel.cache.limiter import ThrottleRequests
+
         this.middleware.alias(ALIASES)
         this.middleware.alias("csrf", VerifyCsrfToken)
+        this.middleware.alias("throttle", ThrottleRequests)
 
     def _configureEvents(this) -> None:
         from piravel.events import bootEvents
@@ -157,6 +161,13 @@ class Application:
             connections[name] = options
         DB.purge()
         DB.configure({**settings, "connections": connections})
+
+    def _configureCache(this) -> None:
+        from piravel.cache import bootCache
+        from piravel.cache.limiter import RateLimiter
+
+        bootCache(this)
+        RateLimiter.reset()
 
     def _configureSessions(this) -> None:
         from piravel.session import SessionManager
@@ -456,5 +467,7 @@ def _toResponse(result: Any) -> Response:
         return Response(result)
     if isinstance(result, tuple) and len(result) == 2:
         content, status = result
-        return _toResponse(content) if not isinstance(content, (dict, list)) else JSONResponse(content, status_code=status)
+        response = _toResponse(content)
+        response.status_code = int(status)
+        return response
     return HTMLResponse(str(result))

@@ -76,6 +76,7 @@ def console():
     from piravel.console.commands.view import ViewCacheCommand, ViewClearCommand
     from piravel.console.commands.mail import MailPublishCommand, MakeMailCommand
     from piravel.console.commands.events import EventListCommand, MakeEventCommand, MakeListenerCommand
+    from piravel.console.commands.cache import CacheClearCommand, CacheForgetCommand, CacheTableCommand
     from piravel.console.commands.auth import (
         AuthClearResetsCommand,
         InstallApiCommand,
@@ -96,5 +97,5 @@ def console():
             MakeComponentCommand, ViewClearCommand, ViewCacheCommand, KeyGenerateCommand, MakeAuthCommand,
             InstallApiCommand, PassportInstallCommand, PassportClientCommand, AuthClearResetsCommand,
             SessionTableCommand, MakeMailCommand, MailPublishCommand, MakeEventCommand, MakeListenerCommand,
-            EventListCommand)
+            EventListCommand, CacheClearCommand, CacheForgetCommand, CacheTableCommand)
     return app, stdout, stderr
