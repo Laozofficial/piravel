@@ -98,6 +98,7 @@ class Application:
         if str(this.basePath) not in sys.path:
             sys.path.insert(0, str(this.basePath))
         this._forgetOtherProjects()
+        this._configureLogging()
         this._configureDatabase()
         setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
         this._configureSessions()
@@ -123,6 +124,11 @@ class Application:
         this.middleware.group("api", [])
         this.middleware.alias(ALIASES)
         this.middleware.alias("csrf", VerifyCsrfToken)
+
+    def _configureLogging(this) -> None:
+        from piravel.log import bootLogging
+
+        bootLogging(this)
 
     def _configureDatabase(this) -> None:
         """config/database.py in, DB.connection() out. A relative SQLite path is inside the project."""
@@ -235,6 +241,7 @@ class Application:
                 except Exception as error:
                     rendered = this._renderException(request, error)
                     if rendered is None:
+                        this._reportException(error, incoming)
                         raise
                     response = rendered
                 cookies.applyTo(response)
@@ -290,6 +297,19 @@ class Application:
         handler, _controller = _resolveAction(route.action)
         kwargs = _injectArguments(handler, request, context())
         return handler(**kwargs)
+
+    def _reportException(this, error: Exception, incoming: StarletteRequest | None = None) -> None:
+        """Every unhandled exception reaches the log, as Laravel's handler reports them."""
+        from piravel.log import Log
+
+        try:
+            context: dict[str, Any] = {"exception": error}
+            if incoming is not None:
+                context["url"] = str(incoming.url)
+                context["method"] = incoming.method
+            Log.error(f"{type(error).__name__}: {error}", context)
+        except Exception:  # noqa: BLE001  (a broken log channel must not hide the real error)
+            pass
 
     def _renderException(this, request: Request, error: Exception) -> Response | None:
         from piravel.auth.errors import renderException
