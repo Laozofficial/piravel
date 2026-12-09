@@ -183,21 +183,15 @@ class TestCase(unittest.TestCase):
             this.refreshDatabase()
 
     def refreshDatabase(this) -> None:
-        """Drop every table, run every migration, and seed when the test class asks for it."""
+        """Drop every table, run every migration, and seed when the test class asks for it. The
+        database package's bridge does the work (Database.refreshUsing); the core only asks."""
         import os
 
-        from snakeorm import Migrator
+        from piravel.database import Database
 
         if os.environ.get("APP_ENV") == "production":
             raise RuntimeError("RefreshDatabase drops every table, so it will not run with APP_ENV=production.")
-
-        Migrator(this.app.databasePath("migrations"), output=lambda *_messages: None).fresh()
-        if getattr(this, "seed", False):
-            import importlib
-
-            # Run in this process on this connection: an in-memory database lives only here
-            seeders = importlib.import_module("database.seeders.DatabaseSeeder")
-            seeders.DatabaseSeeder().run()
+        Database.refresher().refresh(this.app, bool(getattr(this, "seed", False)))
 
     def withHeaders(this, headers: dict[str, str]) -> "TestCase":
         this._headers.update(headers)

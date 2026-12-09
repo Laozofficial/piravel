@@ -175,7 +175,7 @@ class Response:
         return this.json()
 
     def collect(this, key: str | None = None) -> Any:
-        from snakeorm.collection import Collection
+        from piravel.support.collection import Collection
 
         value = this.json(key)
         return Collection(value if isinstance(value, (list, dict)) else [])

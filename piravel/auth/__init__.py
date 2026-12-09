@@ -17,7 +17,7 @@ import importlib
 from typing import Any
 
 from piravel_auth import Auth as BaseAuth
-from piravel_auth import Hash, Passport, Socialite
+from piravel_auth import Hash, Socialite
 from piravel_auth.manager import AuthManager, RequestAuth, manager
 from piravel_auth.socialite import socialite
 
@@ -37,7 +37,7 @@ def currentAuth() -> RequestAuth:
 
 def bootAuth(app: Any) -> AuthManager:
     """Called by the application at boot."""
-    from snakeorm import DB
+    from piravel.database import connectionResolver
 
     Hash.configure(config("hashing") or {})
     settings = config("auth")
@@ -46,7 +46,7 @@ def bootAuth(app: Any) -> AuthManager:
     manager.configure(settings)
     manager.useResolver(currentAuth)
     manager.modelResolver = importModel
-    manager.connectionResolver = lambda name=None: DB.connection(name)
+    manager.connectionResolver = connectionResolver("The database user provider and password resets")
     manager.passwords.connectionResolver = manager.connectionResolver
     manager.gate.guessPolicyNamesUsing(guessPolicy)
     manager.gate.userResolver = lambda: currentAuth().user()
@@ -57,11 +57,23 @@ def bootAuth(app: Any) -> AuthManager:
     socialite.requestResolver = lambda: (context().request, context().get("session"))
     socialite.urlResolver = absoluteUrl
 
+    configurePassport()
+    return manager
+
+
+def configurePassport() -> None:
+    """Passport signs with the app key and finds users through the auth config. It keeps its
+    tokens through SnakeORM models, so an app without snakeorm has no Passport to configure."""
+    try:
+        from piravel_auth import Passport
+    except ImportError:
+        return
+    import piravel.auth.passport_routes  # noqa: F401  (adds Passport.routes())
+
     appKey = config("app.key")
     if appKey:
         Passport.useKey(appKey)
     Passport.usersResolver = lambda: manager.createUserProvider()
-    return manager
 
 
 def defaultConfig(app: Any) -> dict[str, Any]:

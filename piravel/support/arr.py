@@ -533,7 +533,7 @@ class Arr:
 
 
 def collect(items: Any = None) -> Any:
-    from snakeorm.collection import Collection
+    from piravel.support.collection import Collection
 
     return Collection(items if items is not None else [])
 

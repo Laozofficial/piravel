@@ -438,6 +438,12 @@ class Notifiable:
         return None
 
     def notifications(this) -> Any:
+        if DatabaseNotification is None:
+            from piravel.database import NoDatabaseConfigured
+
+            raise NoDatabaseConfigured(
+                "notifications() needs a model for the notifications table. The database package's bridge "
+                "registers one (SnakeORM's does); with another ORM call useDatabaseNotificationModel(YourModel).")
         return DatabaseNotification.query().where("notifiable_type", _morphClass(this)).where("notifiable_id", this.getKey()).orderByDesc("created_at")
 
     def readNotifications(this) -> Any:
@@ -503,9 +509,9 @@ class MailChannel:
 class DatabaseChannel:
     def send(this, notifiable: Any, notification: Notification) -> Any:
         payload = this.buildPayload(notifiable, notification)
-        from snakeorm import DB
+        from piravel.database import Database
 
-        DB.table("notifications").insert(payload)
+        Database.connection(needed="The database notification channel").table("notifications").insert(payload)
         return payload
 
     def buildPayload(this, notifiable: Any, notification: Notification) -> dict[str, Any]:
@@ -702,32 +708,14 @@ def _makeQueuedJobClass() -> None:
 # Database notifications as a model ----------------------------------------------------------------------------
 
 
-try:
-    from snakeorm import Model as _Model
+DatabaseNotification: Any = None
 
-    class DatabaseNotification(_Model):
-        table = "notifications"
-        keyType = "string"
-        incrementing = False
-        guarded: list[str] = []
-        casts = {"data": "json", "read_at": "datetime"}
 
-        def markAsRead(this) -> None:
-            if this.getAttribute("read_at") is None:
-                this.forceFill({"read_at": dt.datetime.now()}).save() if hasattr(this, "forceFill") else this.update({"read_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
-
-        def markAsUnread(this) -> None:
-            if this.getAttribute("read_at") is not None:
-                this.forceFill({"read_at": None}).save() if hasattr(this, "forceFill") else this.update({"read_at": None})
-
-        def read(this) -> bool:
-            return this.getAttribute("read_at") is not None
-
-        def unread(this) -> bool:
-            return this.getAttribute("read_at") is None
-
-except ImportError:  # pragma: no cover
-    DatabaseNotification = None  # type: ignore[assignment,misc]
+def useDatabaseNotificationModel(model: Any) -> None:
+    """The model Notifiable.notifications() queries: anything with query().where(...).orderByDesc(...).
+    SnakeORM's bridge registers snakeorm.piravel.DatabaseNotification; another ORM registers its own."""
+    global DatabaseNotification
+    DatabaseNotification = model
 
 
 # Fake and facade ----------------------------------------------------------------------------------------------
@@ -984,5 +972,5 @@ def bootNotifications(app: Any) -> None:
 
 
 __all__ = ["Action", "AnonymousNotifiable", "BroadcastChannel", "BroadcastMessage", "ChannelManager", "DatabaseChannel", "DatabaseMessage",
-           "DatabaseNotification", "MailChannel", "MailMessage", "Notifiable", "Notification", "NotificationFacade", "NotificationFake",
+           "DatabaseNotification", "useDatabaseNotificationModel", "MailChannel", "MailMessage", "Notifiable", "Notification", "NotificationFacade", "NotificationFake",
            "NotificationSender", "SendQueuedNotifications", "SimpleMessage", "bootNotifications"]

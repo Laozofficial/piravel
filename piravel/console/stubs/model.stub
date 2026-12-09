@@ -1,4 +1,4 @@
-from piravel import HasFactory, Model
+from snakeorm import HasFactory, Model
 
 
 class {{ class }}(HasFactory, Model):

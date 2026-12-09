@@ -39,9 +39,9 @@ def test_stubs_import_only_what_they_use(project, console):
     app, _stdout, _stderr = console
     assert app.run(["make:model", "Post", "-m", "-f"]) == 0
     factory = (project / "database/factories/PostFactory.py").read_text(encoding="utf-8")
-    assert factory.startswith("from piravel import Factory\n")
+    assert factory.startswith("from snakeorm import Factory\n")
     migration = next((project / "database/migrations").glob("*create_posts_table.py")).read_text(encoding="utf-8")
-    assert "from piravel.schema import id, timestamps\n" in migration
+    assert "from snakeorm.schema import id, timestamps\n" in migration
 
 
 def test_route_list_names_class_middleware_and_invokable_controllers(project, console):

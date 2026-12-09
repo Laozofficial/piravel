@@ -118,7 +118,7 @@ def test_database_store_and_cache_table(project, console):
 config = {'default': 'database', 'stores': {'database': {'driver': 'database', 'table': 'cache'}, 'array': {'driver': 'array'}}, 'prefix': 'app_'}
 """)
     write(project, "routes/web.py", CACHE_EXERCISE + """
-from piravel import DB
+from snakeorm import DB
 Route.get('/db', lambda: exercise(Cache.store()))
 Route.get('/rows', lambda: {'keys': [row['key'] for row in DB.table('cache').get()]})
 """)

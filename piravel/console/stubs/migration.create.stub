@@ -1,5 +1,5 @@
-from piravel import Migration
-from piravel.schema import id, timestamps
+from snakeorm import Migration
+from snakeorm.schema import id, timestamps
 
 
 class {{ class }}(Migration):

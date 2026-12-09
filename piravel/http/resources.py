@@ -542,33 +542,25 @@ def _guessResourceClass(collectionClass: type, baseName: str) -> type[JsonResour
     return None
 
 
-def bootPagination(app: Any) -> None:
-    """Tell snakeorm's paginators which page and path the current request is on."""
-    try:
-        from snakeorm.pagination import Paginator
-    except ImportError:
-        return
-    if not hasattr(Paginator, "currentPageResolver"):
-        return
+def currentPage(pageName: str = "page") -> Any:
+    """The ?page= of the current request, for whichever ORM's paginator asks."""
+    request = _currentRequest()
+    return request.query(pageName) if request is not None and hasattr(request, "query") else None
 
-    def currentPage(pageName: str) -> Any:
-        request = _currentRequest()
-        return request.query(pageName) if request is not None and hasattr(request, "query") else None
 
-    def currentPath() -> str:
-        request = _currentRequest()
-        if request is None or not hasattr(request, "root"):
-            return "/"
-        return request.root() + request.path
+def currentPath() -> str:
+    """The current URL without its query string: the base of every page link."""
+    request = _currentRequest()
+    if request is None or not hasattr(request, "root"):
+        return "/"
+    return request.root() + request.path
 
-    def queryString() -> dict[str, Any]:
-        request = _currentRequest()
-        return request.query() if request is not None and hasattr(request, "query") else {}
 
-    Paginator.currentPageResolver(currentPage)
-    Paginator.currentPathResolver(currentPath)
-    Paginator.queryStringResolver(queryString)
+def currentQueryString() -> dict[str, Any]:
+    """The current query string, kept on every page link (appends())."""
+    request = _currentRequest()
+    return request.query() if request is not None and hasattr(request, "query") else {}
 
 
 __all__ = ["AnonymousResourceCollection", "JsonResource", "MISSING", "MergeValue", "MissingValue", "PiravelJsonResponse",
-           "ResourceCollection", "ResourceResponse", "bootPagination", "jsonable"]
+           "ResourceCollection", "ResourceResponse", "currentPage", "currentPath", "currentQueryString", "jsonable"]

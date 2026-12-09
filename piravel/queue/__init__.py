@@ -1799,12 +1799,11 @@ def defaultConfig() -> dict[str, Any]:
 
 
 def bootQueue(app: Any) -> QueueManager:
-    from snakeorm import DB
-
+    from piravel.database import connectionResolver
     from piravel.events import Event
     from piravel.support.config import config
 
-    Queue.manager.configure(config("queue"), lambda name=None: DB.connection(name))
+    Queue.manager.configure(config("queue"), connectionResolver("The database queue and failed jobs"))
     Bus.dispatcher = BusDispatcher(Queue.manager)
     Event.dispatcher.queueResolver = queueListener
     return Queue.manager

@@ -5,8 +5,8 @@ import unittest
 
 
 MIGRATION = """
-from piravel import Migration
-from piravel.schema import id, string, timestamps
+from snakeorm import Migration
+from snakeorm.schema import id, string, timestamps
 
 
 class CreateNotesTable(Migration):
@@ -15,7 +15,7 @@ class CreateNotesTable(Migration):
 """
 
 SEEDER = """
-from piravel import DB, Seeder
+from snakeorm import DB, Seeder
 
 
 class DatabaseSeeder(Seeder):
@@ -31,7 +31,7 @@ def write(project, relativePath, content):
 
 
 def test_refresh_database_migrates_and_seeds_an_in_memory_database(project, monkeypatch):
-    from piravel import DB
+    from snakeorm import DB
     from piravel.testing import RefreshDatabase, TestCase
 
     write(project, "database/migrations/2026_01_01_000000_create_notes_table.py", MIGRATION)
@@ -76,7 +76,7 @@ app = Application(Path(__file__).resolve().parent.parent)
 def test_a_plain_test_before_refresh_database_never_touches_the_real_database(project, monkeypatch):
     import sqlite3
 
-    from piravel import DB
+    from snakeorm import DB
     from piravel.testing import RefreshDatabase, TestCase
 
     write(project, "database/migrations/2026_01_01_000000_create_notes_table.py", MIGRATION)

@@ -1,4 +1,4 @@
-from piravel import Migration, Schema
+from snakeorm import Migration, Schema
 
 
 class {{ class }}(Migration):

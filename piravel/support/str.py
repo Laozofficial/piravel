@@ -18,11 +18,11 @@ import unicodedata
 import uuid as uuidModule
 from typing import Any, Callable, Iterable
 
-from snakeorm.support import camel as _camel
-from snakeorm.support import plural as _plural
-from snakeorm.support import singular as _singular
-from snakeorm.support import snake as _snake
-from snakeorm.support import studly as _studly
+from piravel.support.inflection import camel as _camel
+from piravel.support.inflection import plural as _plural
+from piravel.support.inflection import singular as _singular
+from piravel.support.inflection import snake as _snake
+from piravel.support.inflection import studly as _studly
 
 _ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 

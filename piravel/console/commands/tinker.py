@@ -1,7 +1,8 @@
 """piravel tinker: a Python prompt inside the booted application, as artisan tinker is.
 
-Models from app/Models, every piravel export (DB, Str, Carbon, Http, Cache, ...), `app` and `config`
-are already imported. IPython is used when it is installed; otherwise the standard prompt.
+Models from app/Models, every piravel export (Str, Carbon, Http, Cache, ...), `app`, `config` and
+whatever the app's service providers offer through tinkerNames() (SnakeORM's adds DB, Schema and
+its model classes) are already imported. IPython is used when it is installed; otherwise the standard prompt.
 
     piravel tinker
     >>> User.query().count()
@@ -29,6 +30,10 @@ def tinkerNamespace(app: Any) -> dict[str, Any]:
 
     namespace: dict[str, Any] = {name: getattr(piravel, name) for name in getattr(piravel, "__all__", []) if hasattr(piravel, name)}
     namespace.update({"app": app, "config": config, "piravel": piravel})
+    for provider in getattr(app, "providers", None) or []:
+        offered = getattr(provider, "tinkerNames", None)
+        if callable(offered):
+            namespace.update(offered())
     models = app.appPath("Models")
     if models.is_dir():
         for file in sorted(models.glob("*.py")):

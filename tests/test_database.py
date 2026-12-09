@@ -27,8 +27,8 @@ config = {
     write(project, "database/__init__.py", "")
     write(project, "database/seeders/__init__.py", "")
     write(project, "database/migrations/2024_01_01_000000_create_posts_table.py", """
-from piravel import Migration
-from piravel.schema import id, string, text, boolean, timestamps, softDeletes
+from snakeorm import Migration
+from snakeorm.schema import id, string, text, boolean, timestamps, softDeletes
 
 class CreatePostsTable(Migration):
     create = 'posts'
@@ -42,7 +42,7 @@ class CreatePostsTable(Migration):
     }
 """)
     write(project, "app/Models/Post.py", """
-from piravel import Model, SoftDeletes, Scope
+from snakeorm import Model, SoftDeletes, Scope
 
 class Post(Model, SoftDeletes):
     fillable = ['title', 'body', 'published']
@@ -52,7 +52,7 @@ class Post(Model, SoftDeletes):
 """)
     write(project, "app/Models/__init__.py", "from .Post import Post\n")
     write(project, "database/seeders/DatabaseSeeder.py", """
-from piravel import Seeder
+from snakeorm import Seeder
 from app.Models import Post
 
 class DatabaseSeeder(Seeder):
@@ -130,7 +130,7 @@ def test_make_seeder_and_db_seed_class_option(project, console):
     assert code == 0 and (project / "database/seeders/PostSeeder.py").exists(), out
     assert "class PostSeeder(Seeder):" in (project / "database/seeders/PostSeeder.py").read_text()
     write(project, "database/seeders/PostSeeder.py", """
-from piravel import Seeder
+from snakeorm import Seeder
 from app.Models import Post
 
 class PostSeeder(Seeder):

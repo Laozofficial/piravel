@@ -25,7 +25,7 @@ def useProject(project, console):
     write(project, "database/__init__.py", "")
     write(project, "database/migrations/__init__.py", "")
     write(project, "app/Models/User.py", """
-from piravel import Model
+from snakeorm import Model
 from snakeorm import HasMany
 
 class User(Model):
@@ -35,7 +35,7 @@ class User(Model):
     posts = HasMany('Post')
 """)
     write(project, "app/Models/Post.py", """
-from piravel import Model
+from snakeorm import Model
 
 class Post(Model):
     table = 'posts'
@@ -76,7 +76,7 @@ class UserCollection(ResourceCollection):
         return {'meta': {'generated_by': 'piravel'}}
 """)
     write(project, "database/migrations/2026_01_01_000000_create_tables.py", """
-from piravel import Migration, Schema
+from snakeorm import Migration, Schema
 
 class CreateTables(Migration):
     def up(this):

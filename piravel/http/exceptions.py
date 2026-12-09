@@ -41,3 +41,32 @@ def abortIf(condition: Any, status: int, message: str | None = None) -> None:
 def abortUnless(condition: Any, status: int, message: str | None = None) -> None:
     if not condition:
         abort(status, message)
+
+
+class RecordNotFoundException(HttpException):
+    """Route model binding found nothing for the value in the URL: a 404."""
+
+    def __init__(this, modelName: str, value: Any) -> None:
+        super().__init__(404, f"No query results for model [{modelName}] {value}")
+        this.modelName = modelName
+        this.value = value
+
+
+class NotFound:
+    """The "record not found" exceptions of whatever database package is installed. A bridge
+    registers its own, NotFound.register(ModelNotFound), and the framework answers 404 for it:
+    Post.findOrFail(7) in a controller gives a 404 page, as in Laravel."""
+
+    _exceptions: tuple[type[BaseException], ...] = (RecordNotFoundException,)
+
+    @classmethod
+    def register(cls, *exceptionTypes: type[BaseException]) -> None:
+        cls._exceptions = tuple(dict.fromkeys([*cls._exceptions, *exceptionTypes]))
+
+    @classmethod
+    def exceptions(cls) -> tuple[type[BaseException], ...]:
+        return cls._exceptions
+
+    @classmethod
+    def matches(cls, error: BaseException) -> bool:
+        return isinstance(error, cls._exceptions)

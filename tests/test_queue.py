@@ -169,7 +169,8 @@ config = {'default': 'database', 'connections': {'database': {'driver': 'databas
     code, out, err = run(console, "migrate")
     assert code == 0, err
     write(project, "routes/web.py", """
-from piravel import DB, Queue, Route, dispatch
+from piravel import Queue, Route, dispatch
+from snakeorm import DB
 from app.Jobs.Work import Doomed, Flaky, Once, Ping, Releaser
 
 def push(request):
@@ -270,7 +271,8 @@ class Welcome(Mailable, ShouldQueue):
         return Content(htmlString='<p>Hello {{ $name }}</p>')
 """)
     write(project, "routes/web.py", """
-from piravel import DB, Mail, Queue, Route
+from piravel import Mail, Queue, Route
+from snakeorm import DB
 from app.Events.OrderShipped import OrderShipped
 from app.Mail.Welcome import Welcome
 

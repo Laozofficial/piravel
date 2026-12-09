@@ -482,11 +482,10 @@ def cache(key: Any = None, default: Any = None, ttl: Any = "default") -> Any:
 
 
 def bootCache(app: Any) -> CacheManager:
-    from snakeorm import DB
-
+    from piravel.database import connectionResolver
     from piravel.support.config import config
 
-    Cache.manager.configure(config("cache"), app.basePath, lambda name=None: DB.connection(name))
+    Cache.manager.configure(config("cache"), app.basePath, connectionResolver("The database cache store"))
     return Cache.manager
 
 

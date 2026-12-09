@@ -1,6 +1,6 @@
 """Model factories: definitions, states, sequences, relationships, hooks, fake() and make:factory."""
 
-from piravel import Factory, Sequence, fake
+from snakeorm import Factory, Sequence, fake
 from piravel.foundation.application import Application
 
 
@@ -22,7 +22,7 @@ def useProject(project, console):
     write(project, "database/factories/__init__.py", "")
     write(project, "database/migrations/__init__.py", "")
     write(project, "app/Models/User.py", """
-from piravel import HasFactory, Model
+from snakeorm import HasFactory, Model
 from snakeorm import HasMany
 
 class User(HasFactory, Model):
@@ -31,7 +31,7 @@ class User(HasFactory, Model):
     posts = HasMany('Post')
 """)
     write(project, "app/Models/Post.py", """
-from piravel import HasFactory, Model
+from snakeorm import HasFactory, Model
 from snakeorm import BelongsTo
 
 class Post(HasFactory, Model):
@@ -40,7 +40,7 @@ class Post(HasFactory, Model):
     author = BelongsTo('User', foreignKey='user_id')
 """)
     write(project, "database/factories/UserFactory.py", """
-from piravel import Factory, fake
+from snakeorm import Factory, fake
 
 class UserFactory(Factory):
     def definition(this):
@@ -53,7 +53,7 @@ class UserFactory(Factory):
         return this.state({'role': 'admin'})
 """)
     write(project, "database/factories/PostFactory.py", """
-from piravel import Factory, fake
+from snakeorm import Factory, fake
 from app.Models.User import User
 
 class PostFactory(Factory):
@@ -61,7 +61,7 @@ class PostFactory(Factory):
         return {'title': fake().sentence(3), 'user_id': User.factory()}
 """)
     write(project, "database/migrations/2026_01_01_000000_create_tables.py", """
-from piravel import Migration, Schema
+from snakeorm import Migration, Schema
 
 class CreateTables(Migration):
     def up(this):
@@ -174,12 +174,17 @@ def test_factories_write_columns_outside_fillable(project, console):
     assert "created_at" not in User({"created_at": "2020-01-02 03:04:05"}).attributes
 
 
-def test_every_relationship_kind_is_importable_from_piravel():
+def test_relationships_come_from_snakeorm_and_piravel_says_so():
+    import pytest
+
     import piravel
+    import snakeorm
 
     for name in ["HasOne", "HasMany", "BelongsTo", "BelongsToMany", "HasOneThrough", "HasManyThrough", "MorphOne",
-                 "MorphMany", "MorphTo", "MorphToMany", "MorphedByMany", "Relation"]:
-        assert name in piravel.__all__ and getattr(piravel, name) is getattr(__import__("snakeorm"), name)
-    from piravel.schema import morphs, nullableMorphs  # noqa: F401
+                 "MorphMany", "MorphTo", "MorphToMany", "MorphedByMany", "Relation", "Model", "Factory", "Seeder"]:
+        assert name in snakeorm.__all__ and name not in piravel.__all__
+        with pytest.raises(ImportError, match=f"from snakeorm import {name}"):
+            getattr(piravel, name)
+    from snakeorm.schema import morphs, nullableMorphs  # noqa: F401
 
-    assert piravel.class_basename(piravel.Model) == "Model" and piravel.class_basename(piravel.Model()) == "Model"
+    assert piravel.class_basename(snakeorm.Model) == "Model" and piravel.class_basename(snakeorm.Model()) == "Model"

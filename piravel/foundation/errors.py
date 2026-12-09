@@ -169,6 +169,17 @@ def _registerDefaults() -> None:
              title="The application key is missing",
              explanation="Sessions, cookies and encryption need APP_KEY in .env. A new project gets one; a copied .env may not have it.",
              solution="Generate one.", command="piravel key:generate")
+    register(lambda error: type(error).__name__ == "NoDatabaseConfigured",
+             title="No database package is installed",
+             explanation="Piravel's core has no ORM of its own. A database package's service provider tells it where the "
+                         "database is; SnakeORM's is discovered as soon as snakeorm is installed.",
+             solution="Install SnakeORM, or register your own ORM's provider in bootstrap/providers.py (docs/design.md, section 16). "
+                      "For a feature that needs no database, pick a driver without one: file, array or redis.",
+             command='pip install "piravel[snakeorm]"')
+    register(lambda error: isinstance(error, ImportError) and "is not part of piravel: it comes from the ORM" in _message(error),
+             title="Database classes come from the ORM, not from piravel",
+             explanation=lambda error: _message(error),
+             solution="Import models, migrations, seeders and factories from snakeorm: `from snakeorm import Model, HasMany`.")
     register(lambda error: isinstance(error, LookupError) and "No factory found" in _message(error),
              title="The model has no factory",
              explanation="Model.factory() looks for database/factories/<Model>Factory.py.",
