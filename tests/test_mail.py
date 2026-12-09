@@ -277,7 +277,7 @@ Route.get('/go', go)
 """)
     assert client(project).get("/go").json() == {"seen": ["Logged"]}
     log = (project / "storage/logs/mail.log").read_text(encoding="utf-8")
-    assert "mail.DEBUG" in log and "Subject: Logged" in log
+    assert "testing.DEBUG" in log and "Subject: Logged" in log
     assert "To: dev@testbed.test" in log and "X-To: real@example.com" in log and "boss@example.com" not in log.split("X-To")[0]
 
 

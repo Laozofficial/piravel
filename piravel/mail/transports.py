@@ -19,7 +19,6 @@ import datetime as dt
 import hashlib
 import hmac
 import json
-import logging
 import smtplib
 import ssl
 import subprocess
@@ -176,56 +175,22 @@ class SendmailTransport(Transport):
 # Log --------------------------------------------------------------------------------------------------
 
 class LogTransport(Transport):
-    """Writes the whole message to a log, the default for a new project so nothing leaves a laptop."""
+    """Writes the whole message to a log channel, the default for a new project so nothing leaves a laptop."""
 
     name = "log"
 
     def __init__(this, config: dict[str, Any]) -> None:
         this.channel = config.get("channel")
-        this.path = this._resolvePath(config)
-
-    def _resolvePath(this, config: dict[str, Any]) -> Path | None:
-        from piravel.support.config import config as readConfig
-
-        explicit = config.get("path")
-        if explicit:
-            return this._absolute(explicit)
-        channelName = this.channel or readConfig("logging.default") or "single"
-        channel = readConfig(f"logging.channels.{channelName}") or {}
-        if channel.get("driver") == "stack":
-            for name in channel.get("channels") or []:
-                nested = readConfig(f"logging.channels.{name}") or {}
-                if nested.get("path"):
-                    return this._absolute(nested["path"])
-        if channel.get("path"):
-            return this._absolute(channel["path"])
-        try:
-            from piravel.support.project import basePath
-
-            return basePath() / "storage" / "logs" / "piravel.log"
-        except Exception:
-            return None
-
-    def _absolute(this, path: str) -> Path:
-        candidate = Path(path)
-        if candidate.is_absolute():
-            return candidate
-        try:
-            from piravel.support.project import basePath
-
-            return basePath() / candidate
-        except Exception:
-            return candidate
+        this.path = config.get("path")
 
     def send(this, message: Message) -> SentMessage:
+        from piravel.log import Log
+
         text = message.toString()
-        if this.path is not None:
-            this.path.parent.mkdir(parents=True, exist_ok=True)
-            stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            with this.path.open("a", encoding="utf-8") as log:
-                log.write(f"[{stamp}] mail.DEBUG: {text}\n\n")
+        if this.path:
+            Log.build({"driver": "single", "path": this.path}).debug(text)
         else:
-            logging.getLogger("piravel.mail").debug(text)
+            Log.channel(this.channel).debug(text)
         return SentMessage(message)
 
 
