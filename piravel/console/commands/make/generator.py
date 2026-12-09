@@ -74,6 +74,9 @@ class GeneratorCommand(Command):
         line = f"from .{className} import {className}\n"
         existing = init.read_text(encoding="utf-8") if init.exists() else ""
         if line not in existing:
+            # The first import goes below the package's docstring, with a blank line between them
+            if existing.strip() and "import " not in existing:
+                existing = existing.rstrip("\n") + "\n\n"
             init.write_text(existing + line, encoding="utf-8")
 
 

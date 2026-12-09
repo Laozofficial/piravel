@@ -83,8 +83,7 @@ class MakeCommandCommand(GeneratorCommand):
         command = this.option("command") or "app:" + snake(className[: -len("Command")]).replace("_", "-")
         path = this.writeClass(className, "command.stub", {"command": command})
         if path:
-            this.comment("Register it in pyproject.toml under [project.entry-points.\"piravel.commands\"]:")
-            this.line(f"  {command} = \"app.Console.Commands.{className}:{className}\"")
+            this.comment(f"Run it with: piravel {command}  (commands in app/Console/Commands are found on their own)")
         return 0 if path else 1
 
 

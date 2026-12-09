@@ -1,10 +1,10 @@
-from piravel import Factory, fake
+from piravel import Factory
 
 
 class {{ class }}(Factory):
     """Builds {{ model }} records for seeders and tests: {{ model }}.factory().count(5).create()."""
 
     def definition(this) -> dict:
-        return {
-            # 'name': fake().name(),
-        }
+        # One value per column, usually fake data: add `from piravel import fake`, then
+        #     'title': fake().sentence(),
+        return {}

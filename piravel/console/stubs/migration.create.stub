@@ -1,13 +1,13 @@
 from piravel import Migration
-from piravel.schema import id, string, text, boolean, foreignId, timestamps, softDeletes
+from piravel.schema import id, timestamps
 
 
 class {{ class }}(Migration):
     create = '{{ table }}'
+    # Add columns between id() and timestamps(), importing each type from piravel.schema:
+    #     string('title'), text('body'), boolean('published'),
+    #     foreignId('user_id').constrained().cascadeOnDelete(), softDeletes()
     columns = [
         id(),
-        # string('title'),
-        # text('body'),
-        # foreignId('user_id').constrained().cascadeOnDelete(),
         timestamps(),
     ]
