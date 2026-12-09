@@ -99,6 +99,7 @@ class Application:
             sys.path.insert(0, str(this.basePath))
         this._forgetOtherProjects()
         this._configureLogging()
+        this._configureEvents()
         this._configureDatabase()
         setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
         this._configureSessions()
@@ -111,6 +112,7 @@ class Application:
         for provider in this.providers:
             provider.register()
         this._loadRoutes()
+        this._discoverListeners()
         for provider in this.providers:
             provider.boot()
         this.booted = True
@@ -124,6 +126,16 @@ class Application:
         this.middleware.group("api", [])
         this.middleware.alias(ALIASES)
         this.middleware.alias("csrf", VerifyCsrfToken)
+
+    def _configureEvents(this) -> None:
+        from piravel.events import bootEvents
+
+        bootEvents(this)
+
+    def _discoverListeners(this) -> None:
+        from piravel.events import discoverForApplication
+
+        discoverForApplication(this)
 
     def _configureLogging(this) -> None:
         from piravel.log import bootLogging
