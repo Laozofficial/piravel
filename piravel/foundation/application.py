@@ -32,6 +32,7 @@ from starlette.staticfiles import StaticFiles
 
 
 from piravel.database import Database, connectionResolver
+from piravel.database.raw import configureRawDatabase
 from piravel.foundation.context import Context
 from piravel.http.cookies import CookieJar
 from piravel.http.exceptions import NotFound, RecordNotFoundException
@@ -129,6 +130,7 @@ class Application:
         this._configureTranslation()
         Route.router.reset()
         Database.reset()
+        configureRawDatabase(config("database"), this.basePath)
         this._pipelines = {}
         this.providers = this._loadProviders()
         for provider in this.providers:

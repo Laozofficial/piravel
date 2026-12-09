@@ -214,6 +214,24 @@ Packages add commands by declaring them in the `piravel.commands` entry point gr
 providers in the `piravel.providers` group: Piravel loads those before the ones in
 `bootstrap/providers.py`, and `dontDiscover = ['snakeorm']` there turns one off.
 
+### Raw SQL, with or without an ORM
+
+`from piravel import DB` runs SQL on the database in `config/database.py`, even with no ORM installed:
+
+```python
+from piravel import DB
+
+users = DB.select('select * from users where active = ?', [1])     # a list of dicts
+DB.insert('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.com'])
+DB.update('update users set active = ? where id = ?', [0, 7])
+with DB.transaction():
+    ...
+```
+
+`?` is the placeholder on every driver. SQLite needs nothing installed; MySQL and MariaDB need
+PyMySQL, PostgreSQL psycopg. When SnakeORM is installed, `DB` uses SnakeORM's own connection, so raw
+SQL and models share one connection and `DB.table('users')` works too.
+
 ### Using another ORM
 
 The core never imports an ORM. Cache, sessions, queues, notifications and the `exists`/`unique`

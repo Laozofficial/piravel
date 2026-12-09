@@ -44,7 +44,8 @@ class Database:
                 f"{needed} stores its rows in a database, and no database package is registered. "
                 f"Add a database bridge to bootstrap/providers.py, for SnakeORM "
                 f"'snakeorm.piravel.DatabaseServiceProvider' (pip install \"piravel[snakeorm]\"), "
-                f"or pick a driver that needs no database, such as file, array or redis.")
+                f"or pick a driver that needs no database, such as file, array or redis. "
+                f"(Your own raw SQL needs no package: from piravel import DB; DB.select(...).)")
         return cls._resolver(name)
 
     @classmethod
