@@ -1,0 +1,40 @@
+"""Broadcasting: events sent to the browser over websockets. See /docs/0.x/broadcasting."""
+
+from venom import env
+
+config = {
+    # venom: Venom's own websocket server (`venom broadcast:serve`). pusher: Pusher Channels.
+    # log: write broadcasts to the log. null: send nothing.
+    'default': env('BROADCAST_CONNECTION', 'null'),
+
+    'connections': {
+        'venom': {
+            'driver': 'venom',
+            'app_id': env('BROADCAST_APP_ID'),
+            'key': env('BROADCAST_APP_KEY'),
+            'secret': env('BROADCAST_APP_SECRET'),
+            'options': {
+                'host': env('BROADCAST_HOST', '127.0.0.1'),
+                'port': env('BROADCAST_PORT', 8080),
+                'scheme': env('BROADCAST_SCHEME', 'http'),
+                # Browsers from these hosts may connect. '*' allows any.
+                'allowed_origins': ['*'],
+            },
+        },
+
+        'pusher': {
+            'driver': 'pusher',
+            'app_id': env('PUSHER_APP_ID'),
+            'key': env('PUSHER_APP_KEY'),
+            'secret': env('PUSHER_APP_SECRET'),
+            'options': {
+                'cluster': env('PUSHER_APP_CLUSTER', 'mt1'),
+                'useTLS': True,
+            },
+        },
+
+        'log': {'driver': 'log'},
+
+        'null': {'driver': 'null'},
+    },
+}

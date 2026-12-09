@@ -27,7 +27,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-from venom.contracts import ShouldQueue
+from venom.contracts import ShouldBroadcast, ShouldQueue
 
 Listener = Callable[..., Any] | type
 
@@ -49,9 +49,10 @@ class Dispatchable:
 
     @classmethod
     def broadcast(cls, *args: Any, **kwargs: Any) -> Any:
-        event = cls(*args, **kwargs)
-        Event.dispatch(event)
-        return event
+        """OrderShipped.broadcast(order).toOthers(): broadcast only, without running the listeners."""
+        from venom.broadcasting import broadcast
+
+        return broadcast(cls(*args, **kwargs))
 
 
 class Dispatcher:
@@ -134,6 +135,11 @@ class Dispatcher:
             this._fake.record(event, payload)
             return None if halt else []
         name = eventName(event)
+        if isinstance(event, ShouldBroadcast):
+            # Laravel broadcasts before the listeners run, so a listener that fails does not stop it
+            from venom.broadcasting import manager as broadcaster
+
+            broadcaster.queue(event)
         responses: list[Any] = []
         for listener, wildcard in this._listenersWithKind(event):
             response = this._call(listener, name, event, payload, wildcard)

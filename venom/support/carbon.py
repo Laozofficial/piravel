@@ -42,6 +42,7 @@ class Carbon(dt.datetime):
     _testNow: "Carbon | Callable[[], Carbon] | None" = None
     _weekStartsAt: int = MONDAY
     _weekEndsAt: int = SUNDAY
+    _abbreviatedDiffForHumans: bool = False
 
     # Creating ---------------------------------------------------------------------------------------
 
@@ -620,30 +621,46 @@ class Carbon(dt.datetime):
     def diffInMilliseconds(this, other: Any = None, absolute: bool = True) -> int:
         return int(this._delta(other, absolute).total_seconds() * 1000)
 
-    def diffForHumans(this, other: Any = None, syntax: Any = None, short: bool = False, parts: int = 1) -> str:
-        """"3 hours ago", "in 2 days", or against another date "3 hours before" / "3 hours after"."""
+    def diffForHumans(this, other: Any = None, syntax: Any = None, short: bool = False, parts: int = 1,
+                      abbreviated: bool | None = None) -> str:
+        """"3 hours ago", "in 2 days", or against another date "3 hours before" / "3 hours after".
+
+        abbreviated=True gives "1 min ago", "3 hrs ago", "2 days ago"; short=True gives "1m ago".
+        Carbon.useAbbreviatedDiffForHumans() makes the abbreviated style the default for the app."""
+        if abbreviated is None:
+            abbreviated = Carbon._abbreviatedDiffForHumans and not short
         relativeToNow = other is None
         candidate = Carbon.now(this.tzinfo) if other is None else this._other(other)
         seconds = int((candidate - this).total_seconds())
         future = seconds < 0
         seconds = abs(seconds)
-        units = [("year", 31536000, "y"), ("month", 2592000, "mo"), ("week", 604800, "w"), ("day", 86400, "d"),
-                 ("hour", 3600, "h"), ("minute", 60, "m"), ("second", 1, "s")]
+        units = [("year", 31536000, "y", "yr"), ("month", 2592000, "mo", "mo"), ("week", 604800, "w", "wk"),
+                 ("day", 86400, "d", "day"), ("hour", 3600, "h", "hr"), ("minute", 60, "m", "min"),
+                 ("second", 1, "s", "sec")]
         pieces: list[str] = []
         remaining = seconds
-        for name, size, abbreviation in units:
+        for name, size, letter, word in units:
             if remaining >= size and len(pieces) < parts:
                 count = remaining // size
                 remaining -= count * size
-                pieces.append(f"{count}{abbreviation}" if short else f"{count} {name}{'' if count == 1 else 's'}")
+                pieces.append(_humanUnit(count, name, letter, word, short, abbreviated))
         if not pieces:
-            pieces.append("0s" if short else "0 seconds")
+            pieces.append(_humanUnit(0, "second", "s", "sec", short, abbreviated))
         text = " ".join(pieces)
         if syntax == "absolute" or syntax is True:
             return text
         if relativeToNow:
-            return f"{text} from now" if future else f"{text} ago"
+            return f"in {text}" if future and abbreviated else (f"{text} from now" if future else f"{text} ago")
         return f"{text} after" if future else f"{text} before"
+
+    @classmethod
+    def useAbbreviatedDiffForHumans(cls, enabled: bool = True) -> None:
+        """Make diffForHumans() say "1 min ago" instead of "1 minute ago" everywhere, templates included."""
+        Carbon._abbreviatedDiffForHumans = enabled
+
+    def abbreviatedDiffForHumans(this, other: Any = None, parts: int = 1) -> str:
+        """"1 min ago", "3 hrs ago", "2 days ago", "in 5 mins"."""
+        return this.diffForHumans(other, None, False, parts, abbreviated=True)
 
     def longAbsoluteDiffForHumans(this, other: Any = None, parts: int = 1) -> str:
         return this.diffForHumans(other, "absolute", False, parts)
@@ -1080,12 +1097,12 @@ class Carbon(dt.datetime):
             moment = moment.addDay()
         return count if absolute or candidate >= this else -count
 
-    def ago(this, parts: int = 1, short: bool = False) -> str:
-        """Always relative to now: "3 hours ago" or "in 3 hours"."""
-        return this.diffForHumans(None, None, short, parts)
+    def ago(this, parts: int = 1, short: bool = False, abbreviated: bool | None = None) -> str:
+        """Always relative to now: "3 hours ago" or "3 hours from now"."""
+        return this.diffForHumans(None, None, short, parts, abbreviated)
 
-    def fromNow(this, parts: int = 1, short: bool = False) -> str:
-        return this.diffForHumans(None, None, short, parts)
+    def fromNow(this, parts: int = 1, short: bool = False, abbreviated: bool | None = None) -> str:
+        return this.diffForHumans(None, None, short, parts, abbreviated)
 
     def longRelativeDiffForHumans(this, other: Any = None, parts: int = 1) -> str:
         return this.diffForHumans(other, None, False, parts)
@@ -1301,3 +1318,12 @@ def _singularUnit(unit: str) -> str:
     if unit.endswith("ies"):
         return unit[:-3] + "y"
     return unit[:-1] if unit.endswith("s") else unit
+
+
+def _humanUnit(count: int, name: str, letter: str, word: str, short: bool, abbreviated: bool) -> str:
+    """3 hours, 3h, or 3 hrs. "day" and "mo" have no shorter plural, so 2 days and 2 mos."""
+    if short:
+        return f"{count}{letter}"
+    if abbreviated:
+        return f"{count} {word}{'' if count == 1 else 's'}"
+    return f"{count} {name}{'' if count == 1 else 's'}"

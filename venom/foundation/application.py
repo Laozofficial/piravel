@@ -259,7 +259,24 @@ class Application:
         if api.is_file():
             with Route.prefix("api").middleware("api").group():
                 runpy.run_path(str(api), run_name="routes.api")
+        this._loadChannelRoutes()
         this._loadConsoleRoutes()
+
+    def _loadChannelRoutes(this) -> None:
+        """routes/channels.py: who may listen on each broadcast channel, and POST /broadcasting/auth."""
+        channels = this.routesPath("channels.py")
+        if not channels.is_file():
+            return
+        from venom.broadcasting import manager as broadcaster
+
+        broadcaster.registry.reset()
+        runpy.run_path(str(channels), run_name="routes.channels")
+
+        def authorizeChannel(request: Request):
+            return broadcaster.auth(request)
+
+        with Route.middleware("web").group():
+            Route.match(["GET", "POST"], "/broadcasting/auth", authorizeChannel).name("broadcasting.auth")
 
     def _loadConsoleRoutes(this) -> None:
         """routes/console.py: Artisan closure commands and the Schedule."""

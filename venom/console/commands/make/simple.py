@@ -157,3 +157,27 @@ class MakeFactoryCommand(RequiresVenomorm, GeneratorCommand):
         className = this.qualifyClass(this.argument("name"))
         model = this.option("model") or className[: -len("Factory")]
         return 0 if this.writeClass(className, "factory.stub", {"model": model}) else 1
+
+
+class MakeTestCommand(GeneratorCommand):
+    signature = (
+        "make:test {name : The name of the test class}"
+        " {--u|unit : Create a unit test in tests/Unit instead of a feature test}"
+        " {--force : Overwrite if it exists}"
+    )
+    description = "Create a new test class"
+    type = "Test"
+    suffix = "Test"
+    exportClass = False
+
+    @property
+    def folder(this) -> tuple[str, ...]:  # type: ignore[override]
+        return ("tests", "Unit") if this.option("unit") else ("tests", "Feature")
+
+    def handle(this) -> int:
+        stub = "test.unit.stub" if this.option("unit") else "test.stub"
+        path = this.writeClass(this.qualifyClass(this.argument("name")), stub, {})
+        if path is None:
+            return 1
+        this.line(f"Run it with: pytest {path.relative_to(this.root()).as_posix()}")
+        return 0

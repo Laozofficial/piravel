@@ -1,0 +1,6 @@
+from venom.testing import TestCase
+
+
+class {{ class }}(TestCase):
+    def test_example(this):
+        this.assertTrue(True)
