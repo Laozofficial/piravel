@@ -64,7 +64,7 @@ def test_a_mailable_builds_a_full_mime_message(project):
     write(project, "resources/views/emails/shipped.blade.html",
           "<h1>Order {{ $order['id'] }}</h1><img src=\"{{ $message->embed($logo) }}\"><p>{{ $note }}</p>")
     write(project, "resources/views/emails/shipped_text.blade.html", "Order {{ $order['id'] }} shipped")
-    write(project, "storage/app/invoice.txt", "INVOICE")
+    write(project, "storage/app/private/invoice.txt", "INVOICE")
     write(project, "logo.png", "PNG")
     write(project, "app/Mail/__init__.py", "")
     write(project, "app/Mail/OrderShipped.py", """
