@@ -229,10 +229,25 @@ class Attachment:
 
     @classmethod
     def fromStorage(cls, path: str | Path) -> "Attachment":
-        """A file under storage/app. Piravel has no filesystem disks yet; this is the local disk."""
-        from piravel.support.project import basePath
+        """A file on the default disk (config/filesystems.py)."""
+        return cls.fromStorageDisk(None, path)
 
-        return cls.fromPath(basePath() / "storage" / "app" / str(path))
+    @classmethod
+    def fromStorageDisk(cls, disk: str | None, path: str | Path) -> "Attachment":
+        from piravel.storage import Storage
+
+        name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
+
+        def resolve() -> bytes:
+            data = Storage.disk(disk).get(str(path))
+            if data is None:
+                raise FileNotFoundError(f"File [{path}] does not exist on disk [{disk or Storage.getDefaultDriver()}].")
+            return data
+
+        attachment = cls(resolve)
+        attachment.as_name = name
+        attachment.mime = Storage.disk(disk).mimeType(str(path))
+        return attachment
 
     def as_(this, name: str) -> "Attachment":
         this.as_name = name
