@@ -1,7 +1,7 @@
-from piravel import Authenticatable, HasApiTokens, Model, MustVerifyEmail
+from piravel import Authenticatable, HasApiTokens, Model, MustVerifyEmail, Notifiable
 
 
-class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail):
+class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail, Notifiable):
     fillable = ['name', 'email', 'password']
     hidden = ['password', 'remember_token']
     casts = {'email_verified_at': 'datetime'}

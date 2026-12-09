@@ -1,0 +1,28 @@
+<x-mail::message>
+@if ($greeting)
+{{ $greeting }}
+@elseif ($level == 'error')
+Whoops!
+@else
+Hello!
+@endif
+
+@foreach ($introLines as $line)
+{{ $line }}
+
+@endforeach
+@isset($actionText)
+{{ $actionText }}: {{ $displayableActionUrl }}
+
+@endisset
+@foreach ($outroLines as $line)
+{{ $line }}
+
+@endforeach
+@if ($salutation)
+{{ $salutation }}
+@else
+Regards,
+{{ config('app.name') }}
+@endif
+</x-mail::message>

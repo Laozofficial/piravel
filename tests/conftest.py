@@ -81,6 +81,7 @@ def console():
                                                 QueueFlushCommand, QueueForgetCommand, QueueListenCommand, QueueRestartCommand,
                                                 QueueRetryCommand, QueueTableCommand, QueueWorkCommand)
     from piravel.console.commands.storage import StorageLinkCommand, StorageUnlinkCommand
+    from piravel.console.commands.notifications import MakeNotificationCommand, NotificationsTableCommand
     from piravel.console.commands.auth import (
         AuthClearResetsCommand,
         InstallApiCommand,
@@ -104,5 +105,5 @@ def console():
             EventListCommand, CacheClearCommand, CacheForgetCommand, CacheTableCommand,
             MakeJobCommand, QueueWorkCommand, QueueListenCommand, QueueTableCommand, QueueFailedTableCommand,
             QueueFailedCommand, QueueRetryCommand, QueueForgetCommand, QueueFlushCommand, QueueClearCommand, QueueRestartCommand,
-            StorageLinkCommand, StorageUnlinkCommand)
+            StorageLinkCommand, StorageUnlinkCommand, MakeNotificationCommand, NotificationsTableCommand)
     return app, stdout, stderr

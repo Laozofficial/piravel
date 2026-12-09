@@ -36,6 +36,7 @@ from piravel.cache import Cache, cache
 from piravel.cache.limiter import Limit, RateLimiter
 from piravel.queue import Bus, Job, Queue, dispatch, dispatchSync
 from piravel.storage import Storage
+from piravel.notifications import AnonymousNotifiable, MailMessage, Notifiable, Notification
 from piravel.contracts import ShouldBeUnique, ShouldBroadcast, ShouldQueue
 from piravel.events import Dispatchable, Event, event
 from piravel.console import Command
@@ -101,6 +102,7 @@ __all__ = [
     "Cache", "Limit", "RateLimiter", "cache",
     "Bus", "Job", "Queue", "dispatch", "dispatchSync",
     "Storage",
+    "AnonymousNotifiable", "MailMessage", "Notifiable", "Notification",
     "Application",
     "Artisan",
     "Attribute",
