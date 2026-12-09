@@ -155,9 +155,9 @@ def validator(data: dict[str, Any] | None = None, rules: dict[str, Any] | None =
 
 def bootValidation(app: Any) -> None:
     """Called at boot: exists and unique ask the application's database."""
-    from snakeorm import DB
+    from piravel.database import connectionResolver
 
-    Validator.useConnection(lambda name=None: DB.connection(name))
+    Validator.useConnection(connectionResolver("The exists and unique rules"))
 
 
 __all__ = ["FormRequest", "bootValidation", "isFormRequest", "validator"]

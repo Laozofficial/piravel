@@ -1,4 +1,5 @@
-from piravel import Migration, Passport, Schema
+from piravel import Passport
+from snakeorm import Migration, Schema
 
 
 class {{ class }}(Migration):

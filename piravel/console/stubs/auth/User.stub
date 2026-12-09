@@ -1,4 +1,5 @@
-from piravel import Authenticatable, HasApiTokens, Model, MustVerifyEmail, Notifiable
+from piravel import Authenticatable, HasApiTokens, MustVerifyEmail, Notifiable
+from snakeorm import Model
 
 
 class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail, Notifiable):

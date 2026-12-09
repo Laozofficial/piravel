@@ -456,39 +456,8 @@ def registerProviderListeners(providers: list[Any]) -> None:
             Event.subscribe(subscriber)
 
 
-_modelEventsBridged = False
-
-
-def bridgeModelEvents() -> None:
-    """SnakeORM fires its own model events; every one also reaches the dispatcher as
-    `eloquent.<event>: <module>.<Model>` and, when the model lists `dispatchesEvents`, as that class."""
-    global _modelEventsBridged
-    if _modelEventsBridged:
-        return
-    from snakeorm import Model
-
-    original = Model._fireEvent
-
-    def fireEvent(this: Any, eventKind: str) -> Any:
-        result = original(this, eventKind)
-        if result is False:
-            return False
-        modelClass = type(this)
-        mapped = (getattr(modelClass, "dispatchesEvents", None) or {}).get(eventKind)
-        if mapped is not None:
-            if Event.until(mapped(this)) is False:
-                return False
-        if Event.until(f"eloquent.{eventKind}: {modelClass.__module__}.{modelClass.__name__}", this) is False:
-            return False
-        return result
-
-    Model._fireEvent = fireEvent
-    _modelEventsBridged = True
-
-
 def bootEvents(app: Any) -> Dispatcher:
     Event.dispatcher.reset()
-    bridgeModelEvents()
     return Event.dispatcher
 
 
@@ -497,5 +466,5 @@ def discoverForApplication(app: Any) -> None:
     registerProviderListeners(getattr(app, "providers", []) or [])
 
 
-__all__ = ["Dispatchable", "Dispatcher", "Event", "EventFacade", "EventFake", "bootEvents", "bridgeModelEvents",
+__all__ = ["Dispatchable", "Dispatcher", "Event", "EventFacade", "EventFake", "bootEvents",
            "discoverForApplication", "discoverListeners", "event", "eventName", "registerProviderListeners"]

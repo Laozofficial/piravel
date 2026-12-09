@@ -30,15 +30,16 @@ from starlette.routing import Mount
 from starlette.routing import Route as StarletteRoute
 from starlette.staticfiles import StaticFiles
 
-from snakeorm import DB, Model, ModelNotFound
 
+from piravel.database import Database, connectionResolver
 from piravel.foundation.context import Context
 from piravel.http.cookies import CookieJar
+from piravel.http.exceptions import NotFound, RecordNotFoundException
 from piravel.http.middleware import MiddlewareRegistry, Pipeline
 from piravel.http.request import Request
 from piravel.routing.route import Route, RouteDefinition
 from piravel.support.config import config, loadDefaults, loadFromFolder
-from piravel.support.env import env, loadEnv
+from piravel.support.env import loadEnv
 from piravel.view import setViewPaths
 
 _current: "Application | None" = None
@@ -116,7 +117,6 @@ class Application:
         this._forgetOtherProjects()
         this._configureLogging()
         this._configureEvents()
-        this._configureDatabase()
         this._configureCache()
         this._configureStorage()
         setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
@@ -127,8 +127,8 @@ class Application:
         this._configureQueue()
         this._configureNotifications()
         this._configureTranslation()
-        this._configurePagination()
         Route.router.reset()
+        Database.reset()
         this._pipelines = {}
         this.providers = this._loadProviders()
         for provider in this.providers:
@@ -152,11 +152,6 @@ class Application:
         this.middleware.alias("csrf", VerifyCsrfToken)
         this.middleware.alias("throttle", ThrottleRequests)
 
-    def _configurePagination(this) -> None:
-        from piravel.http.resources import bootPagination
-
-        bootPagination(this)
-
     def _configureTranslation(this) -> None:
         from piravel.translation import bootTranslation
 
@@ -177,32 +172,6 @@ class Application:
 
         bootLogging(this)
 
-    def _configureDatabase(this) -> None:
-        """config/database.py in, DB.connection() out. A relative SQLite path is inside the project."""
-        settings = config("database")
-        if not isinstance(settings, dict) or not settings.get("connections"):
-            # No config/database.py: SQLite, still steered by DB_DATABASE like the published config
-            settings = {"default": "sqlite", "connections": {"sqlite": {
-                "driver": "sqlite", "database": env("DB_DATABASE", "database/database.sqlite")}}}
-        connections = {}
-        for name, options in settings["connections"].items():
-            options = dict(options)
-            if options.get("driver") == "sqlite":
-                database = str(options.get("database", "database/database.sqlite"))
-                if database != ":memory:" and not Path(database).is_absolute():
-                    options["database"] = str(this.path(database))
-            connections[name] = options
-        DB.purge()
-        DB.configure({**settings, "connections": connections})
-        # Model dates are Carbon in the app timezone, as in Laravel: $post->created_at->diffForHumans().
-        # Timestamps come from Carbon.now(), so Carbon.setTestNow() freezes them too.
-        from snakeorm import useDateClass, useNow
-
-        from piravel.support.carbon import Carbon, fromStorage
-
-        useDateClass(fromStorage)
-        useNow(Carbon.now)
-
     def _configureCache(this) -> None:
         from piravel.cache import bootCache
         from piravel.cache.limiter import RateLimiter
@@ -220,7 +189,8 @@ class Application:
 
         settings = config("session")
         this.sessions = SessionManager(settings if isinstance(settings, dict) else {}, str(config("app.name") or "piravel"),
-                                       this.basePath, str(config("app.key") or ""), lambda name=None: DB.connection(name))
+                                       this.basePath, str(config("app.key") or ""),
+                                       connectionResolver("The database session driver"))
 
     def _configureAuth(this) -> None:
         from piravel.auth import bootAuth
@@ -263,13 +233,16 @@ class Application:
         _controllerInstances.clear()
 
     def _loadProviders(this) -> list:
-        """bootstrap/providers.py lists dotted class paths, in load order."""
+        """The providers installed packages offer first (package discovery), then the ones
+        bootstrap/providers.py lists, in load order. A package offers one through the
+        `piravel.providers` entry point; `dontDiscover = ['snakeorm']` (or ['*']) in
+        bootstrap/providers.py turns discovered ones off, as Laravel's dont-discover does."""
         listing = this.path("bootstrap", "providers.py")
-        if not listing.is_file():
-            return []
-        namespace = runpy.run_path(str(listing), run_name="bootstrap.providers")
-        providers = []
-        for dotted in namespace.get("providers", []):
+        namespace = runpy.run_path(str(listing), run_name="bootstrap.providers") if listing.is_file() else {}
+        listed = list(namespace.get("providers", []))
+        providers = [providerClass(this) for providerClass in
+                     discoverProviders(namespace.get("dontDiscover", []), listed)]
+        for dotted in listed:
             providers.append(_importProvider(dotted)(this))
         return providers
 
@@ -341,14 +314,15 @@ class Application:
                     # The worker thread must see this request's Context, so it runs inside a copy of ours.
                     result = await run_in_threadpool(contextvars.copy_context().run, this._handle, route, request)
                     response = _toResponse(result)
-                except ModelNotFound as missing:
-                    response = await this._notFound(incoming, missing)
                 except Exception as error:
-                    rendered = this._renderException(request, error)
-                    if rendered is None:
-                        this._reportException(error, incoming)
-                        raise
-                    response = rendered
+                    if NotFound.matches(error):
+                        response = await this._notFound(incoming, error)
+                    else:
+                        rendered = this._renderException(request, error)
+                        if rendered is None:
+                            this._reportException(error, incoming)
+                            raise
+                        response = rendered
                 cookies.applyTo(response)
             return response
 
@@ -388,9 +362,9 @@ class Application:
         authorization failure is already a redirect or a 422 when StartSession saves the errors it flashed."""
         try:
             return _toResponse(this._invoke(route, request))
-        except ModelNotFound:
-            raise
         except Exception as error:
+            if NotFound.matches(error):
+                raise
             rendered = this._renderException(request, error)
             if rendered is None:
                 raise
@@ -424,7 +398,7 @@ class Application:
     async def _notFound(this, incoming: StarletteRequest, error: Exception) -> Response:
         status = getattr(error, "status_code", 404)
         message = "Not Found" if status == 404 else "Method Not Allowed"
-        if isinstance(error, ModelNotFound) and config("app.debug"):
+        if NotFound.matches(error) and config("app.debug"):
             message = str(error)
         if "application/json" in incoming.headers.get("accept", ""):
             return JSONResponse({"message": message}, status_code=status)
@@ -503,6 +477,25 @@ def _resolveAction(action: Any) -> tuple[Any, Any]:
     raise TypeError(f"Route action must be a callable, [Controller, 'method'] or 'module.Controller@method', got {action!r}.")
 
 
+def discoverProviders(dontDiscover: list[str] | tuple[str, ...] = (), alreadyListed: list[str] = ()) -> list[type]:
+    """The service providers installed packages register under the `piravel.providers` entry
+    point: snakeorm offers snakeorm.piravel:DatabaseServiceProvider. A name in dontDiscover (the
+    entry point's name, its distribution, or '*') skips it; one the app lists itself loads once."""
+    from importlib.metadata import entry_points
+
+    skipped = set(dontDiscover)
+    if "*" in skipped:
+        return []
+    found = []
+    for entryPoint in sorted(entry_points(group="piravel.providers"), key=lambda point: point.name):
+        distribution = getattr(getattr(entryPoint, "dist", None), "name", None)
+        dotted = entryPoint.value.replace(":", ".")
+        if entryPoint.name in skipped or distribution in skipped or dotted in skipped or dotted in alreadyListed:
+            continue
+        found.append(entryPoint.load())
+    return found
+
+
 def _injectArguments(handler: Any, request: Request, context: Context) -> dict[str, Any]:
     from piravel import ctx
 
@@ -526,8 +519,10 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
             kwargs[name] = request
         elif annotation is Context or annotation is ctx.Context or name in ("context", "c"):
             kwargs[name] = context
-        elif name in request.routeParams and isinstance(annotation, type) and issubclass(annotation, Model):
-            # Route model binding: `def show(this, post: Post)` for /posts/{post} loads the Post or 404s
+        elif name in request.routeParams and isinstance(annotation, type) and callable(
+                getattr(annotation, "resolveRouteBinding", None)):
+            # Route model binding: `def show(this, post: Post)` for /posts/{post} loads the Post or 404s.
+            # Any class with resolveRouteBinding(value, field=None) works, whichever ORM it comes from.
             kwargs[name] = _bindModel(annotation, name, request.routeParams[name])
             bound = context.get("boundModels")
             if bound is None:
@@ -550,7 +545,7 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
 def _bindModel(modelClass: type, parameterName: str, value: Any) -> Any:
     found = modelClass.resolveRouteBinding(value)
     if found is None:
-        raise ModelNotFound(modelClass.__name__, [value])
+        raise RecordNotFoundException(modelClass.__name__, value)
     return found
 
 

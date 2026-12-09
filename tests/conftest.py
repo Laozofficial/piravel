@@ -63,8 +63,8 @@ def console():
         MakeSeederCommand,
         MakeViewCommand,
     )
-    from piravel.console.commands.db_seed import DbSeedCommand
-    from piravel.console.commands.migrate import (
+    from snakeorm.piravel.commands import DbSeedCommand
+    from snakeorm.piravel.commands import (
         MigrateCommand,
         MigrateFreshCommand,
         MigrateRefreshCommand,

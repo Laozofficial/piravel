@@ -37,7 +37,9 @@ A Laravel developer relearns exactly one rule: `public function name()` becomes
 
 ## What makes it different
 
-- **One obvious way.** One ORM, one template engine, one CLI. No choices to make.
+- **One obvious default, nothing locked in.** A new project comes with SnakeORM and Blade, so there
+  is nothing to choose. Each is a package of its own that the core reaches through a small contract,
+  so any other ORM can take its place ([docs/design.md](docs/design.md), section 16).
 - **Generators write the first version of everything.** `piravel make:model Post --all`
   produces a model, migration, controller, requests, resource and policy that already work.
 - **Declarative where Python would be verbose.** Models and create-migrations have no
@@ -51,7 +53,7 @@ A Laravel developer relearns exactly one rule: `public function name()` becomes
 ## Quick start
 
 ```
-pip install piravel
+pip install "piravel[snakeorm]"
 piravel new blog
 cd blog
 piravel serve
@@ -63,7 +65,7 @@ Pass `--database=mysql` to skip the question. SQLite needs nothing extra. On an 
 install, the driver comes from an extra:
 
 ```
-pip install piravel[mysql]      # or piravel[mariadb], piravel[pgsql], piravel[all]
+pip install piravel[mysql]      # or piravel[mariadb], piravel[pgsql], piravel[all]; each brings SnakeORM
 ```
 
 Until the first PyPI release, install the packages from GitHub:
@@ -93,12 +95,14 @@ piravel tinker              # a Python prompt with your models loaded
   `@section`, `@include`, `@foreach` with `$loop`, `<x-component>` tags with slots and
   `@props`, `@push`/`@stack`, custom `Blade.directive()`; errors name the view and line;
   `make:component`, `view:clear`, `view:cache`.
-- The database layer, from [SnakeORM](https://github.com/Laozofficial/snakeorm): `Model` with
-  fillable, casts, scopes, accessors, soft deletes and events; `HasOne`, `HasMany`, `BelongsTo`,
-  `BelongsToMany` with eager loading; `DB`, `Schema`, declarative migrations; route model
-  binding (`def show(this, post: Post)` loads the Post or answers 404); `migrate`,
-  `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`, `migrate:status`,
-  `db:seed`, `make:seeder`.
+- The database layer, from [SnakeORM](https://github.com/Laozofficial/snakeorm), imported by its own
+  name: `from snakeorm import Model, HasMany`. `Model` with fillable, casts, scopes, accessors, soft
+  deletes and events; every Eloquent relationship (one to one, one to many, many to many, has one and
+  has many through, polymorphic, `latestOfMany`) with eager loading; `DB`, `Schema`, declarative
+  migrations, seeders and factories; route model binding (`def show(this, post: Post)` loads the
+  Post or answers 404); `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh`,
+  `migrate:fresh`, `migrate:status`, `db:seed`. Installing snakeorm is enough: its service provider
+  is discovered, as Laravel discovers a package's providers.
 
 - Sessions and cookies: file, cookie, database and array drivers, flash data, `old()`, CSRF
   protection in the `web` group (`@csrf`, `X-CSRF-TOKEN`, 419 on a mismatch, skipped when
@@ -155,8 +159,6 @@ Everything below lives in the core, `from piravel import ...`:
   `diffForHumans()` and `Carbon.setTestNow()`.
 - Localisation: `__('messages.welcome', {'name': 'Ada'})`, `trans_choice`, `lang/<locale>/*.py`
   and `lang/<locale>.json`, a fallback locale, `App.setLocale()`.
-- Factories: `User.factory().count(3).create()` with states, sequences, relationships and
-  `fake()`; `make:factory`, `make:model --factory`.
 - The HTTP client: `Http.withToken(token).retry(3, 100).post(url, data)`, `Http.fake()` with
   url patterns and sequences, `Http.assertSent`, `Http.pool`.
 - API resources: `JsonResource`, `ResourceCollection` and `UserResource.collection(User.paginate(15))`
@@ -195,18 +197,47 @@ has `.php`: `app/Http/Controllers`, `app/Http/Middleware`, `app/Http/Requests`,
 ## Repositories
 
 Piravel is split the way Laravel is, one repository per layer. The framework depends on
-the libraries; none of them depends on the framework.
+the libraries; none of them needs the framework (SnakeORM's `snakeorm.piravel` bridge is the one
+part that imports it, and only inside a Piravel app).
 
 | Repository | What it owns |
 |---|---|
 | [piravel](https://github.com/Laozofficial/piravel) | the framework: routing, `ctx`, controllers, sessions, mail, events, cache, queues, storage, notifications, scheduling, the HTTP client, resources, and its own commands |
 | [piravel-console](https://github.com/Laozofficial/piravel-console) | the command framework and the `piravel` executable, including `piravel new` |
-| [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM: the Eloquent layer, query builder, schema builder, migrations |
+| [snakeorm](https://github.com/Laozofficial/snakeorm) | SnakeORM, the default ORM: the Eloquent layer, query builder, schema builder, migrations, seeders, factories, the `migrate` and `db:seed` commands, and the provider that connects it to Piravel |
 | [piravel-blade](https://github.com/Laozofficial/piravel-blade) | the Blade compiler and renderer |
 | [piravel-auth](https://github.com/Laozofficial/piravel-auth) | every way an app logs people in: sessions, tokens, JWT, OAuth2, social login, hosted providers |
 | [piravel-validation](https://github.com/Laozofficial/piravel-validation) | Laravel's validator: the rules, Rule and Password builders, MessageBag, file rules |
 
-Packages add commands by declaring them in the `piravel.commands` entry point group. A project's
+Packages add commands by declaring them in the `piravel.commands` entry point group, and service
+providers in the `piravel.providers` group: Piravel loads those before the ones in
+`bootstrap/providers.py`, and `dontDiscover = ['snakeorm']` there turns one off.
+
+### Using another ORM
+
+The core never imports an ORM. Cache, sessions, queues, notifications and the `exists`/`unique`
+rules reach the database through `piravel.database.Database`; route model binding works for any
+class with a `resolveRouteBinding(value, field=None)` class method; and RefreshDatabase asks the
+registered refresher. A provider for another ORM fills in those seams:
+
+```python
+from piravel.database import Database
+from piravel.http.exceptions import NotFound
+
+
+class MyOrmServiceProvider:
+    def __init__(this, app):
+        this.app = app
+
+    def register(this):
+        Database.resolveConnectionsUsing(lambda name=None: my_orm.connection(name))
+        NotFound.register(my_orm.DoesNotExist)      # findOrFail-style errors answer 404
+
+    def boot(this):
+        pass
+```
+
+List it in `bootstrap/providers.py` and add `dontDiscover = ['snakeorm']` (or uninstall snakeorm). A project's
 own commands, the closures in `routes/console.py` and the classes in `app/Console/Commands`,
 register themselves when the console starts inside the project.
 

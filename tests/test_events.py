@@ -133,7 +133,8 @@ def test_model_events_reach_the_dispatcher(project):
 config = {'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'database': ':memory:'}}}
 """)
     write(project, "routes/web.py", """
-from piravel import DB, Event, Model, Route, Schema
+from piravel import Event, Route
+from snakeorm import DB, Model, Schema
 
 class PostCreated:
     def __init__(this, post):

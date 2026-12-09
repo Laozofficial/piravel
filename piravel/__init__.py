@@ -1,7 +1,9 @@
 """Piravel: Laravel for people who have never written Python.
 
-Everything a project needs is importable from this one module, so a generated
-file never needs more than `from piravel import ...`.
+The framework is importable from this one module: `from piravel import Route, view, Auth`.
+The database is not part of it. Models, migrations, seeders and factories come from the ORM
+the app chose, under that ORM's own name (`from snakeorm import Model`), so any ORM can take
+its place (docs/design.md, section 16).
 """
 
 from piravel_validation import (
@@ -19,14 +21,10 @@ from piravel_auth import (
     AuthenticationException,
     AuthorizationException,
     Gate,
-    HasApiTokens,
-    HasPassportTokens,
     Hash,
     MustVerifyEmail,
-    Passport,
     Password,
     Policy,
-    Sanctum,
     Socialite,
 )
 
@@ -42,36 +40,11 @@ from piravel.events import Dispatchable, Event, event
 from piravel.console import Command
 from piravel.console.artisan import Artisan
 from piravel.console.scheduling import Schedule
-from piravel.database.factories import Factory, HasFactory, Sequence, fake
 from piravel.support.arr import Arr, collect, data_fill, data_forget, data_get, data_set, head, last
 from piravel.support.carbon import Carbon, now, today
 from piravel.support.str import Str, Stringable
 from piravel.translation import Lang, __, trans, trans_choice
-from piravel.database import (
-    DB,
-    Attribute,
-    BelongsTo,
-    BelongsToMany,
-    Blueprint,
-    Collection,
-    HasMany,
-    HasManyThrough,
-    HasOne,
-    HasOneThrough,
-    Migration,
-    Model,
-    ModelNotFound,
-    MorphedByMany,
-    MorphMany,
-    MorphOne,
-    MorphTo,
-    MorphToMany,
-    Relation,
-    Schema,
-    Scope,
-    Seeder,
-    SoftDeletes,
-)
+from piravel.support.collection import Collection
 from piravel.foundation.application import Application
 from piravel.foundation.context import Context, context
 from piravel.foundation.controller import Controller
@@ -107,7 +80,35 @@ from piravel.support.helpers import (
 )
 from piravel.view import Blade, View, view
 
-import piravel.auth.passport_routes  # noqa: E402,F401  (adds Passport.routes())
+# Sanctum and Passport keep their tokens through SnakeORM models, so they load on first use and
+# an app on another ORM never imports them.
+_TOKEN_NAMES = {"HasApiTokens", "HasPassportTokens", "Passport", "Sanctum"}
+
+# The names that moved to the ORM package. `from piravel import Model` says where they went.
+_ORM_NAMES = {
+    "Attribute", "BelongsTo", "BelongsToMany", "Blueprint", "DB", "Factory", "HasFactory", "HasMany",
+    "HasManyThrough", "HasOne", "HasOneThrough", "Migration", "Migrator", "Model", "ModelNotFound",
+    "MorphedByMany", "MorphMany", "MorphOne", "MorphTo", "MorphToMany", "Pivot", "Relation", "Schema", "Scope",
+    "Seeder", "Sequence", "SoftDeletes", "fake",
+}
+
+
+def __getattr__(name: str):
+    if name in _TOKEN_NAMES:
+        import piravel_auth
+
+        if name == "Passport":
+            import piravel.auth.passport_routes  # noqa: F401  (adds Passport.routes())
+        value = getattr(piravel_auth, name)
+        globals()[name] = value
+        return value
+    if name in _ORM_NAMES:
+        raise ImportError(
+            f"{name} is not part of piravel: it comes from the ORM. With SnakeORM, Piravel's default, write "
+            f"`from snakeorm import {name}` (pip install \"piravel[snakeorm]\"). Any other ORM works the same "
+            f"way, under its own name (docs/design.md, section 16).")
+    raise AttributeError(f"module 'piravel' has no attribute {name!r}")
+
 
 __version__ = "0.0.1"
 
@@ -128,10 +129,6 @@ __all__ = [
     "ResourceCollection",
     "AnonymousResourceCollection",
     "MissingValue",
-    "Factory",
-    "HasFactory",
-    "Sequence",
-    "fake",
     "Arr",
     "collect",
     "data_fill",
@@ -150,54 +147,28 @@ __all__ = [
     "__",
     "trans",
     "trans_choice",
-    "Attribute",
     "Auth",
     "Authenticatable",
     "AuthenticationException",
     "AuthorizationException",
-    "BelongsTo",
-    "BelongsToMany",
     "Blade",
-    "Blueprint",
     "Collection",
     "Command",
     "Context",
     "Controller",
-    "DB",
     "Gate",
-    "HasApiTokens",
-    "HasMany",
-    "HasManyThrough",
-    "HasOne",
-    "HasOneThrough",
-    "HasPassportTokens",
     "Hash",
     "HttpException",
     "Middleware",
-    "Migration",
-    "Model",
-    "ModelNotFound",
-    "MorphedByMany",
-    "MorphMany",
-    "MorphOne",
-    "MorphTo",
-    "MorphToMany",
     "MustVerifyEmail",
-    "Passport",
     "Password",
     "Policy",
-    "Relation",
     "Request",
     "Response",
     "Route",
-    "Sanctum",
-    "Schema",
-    "Scope",
-    "Seeder",
     "ServiceProvider",
     "Session",
     "Socialite",
-    "SoftDeletes",
     "View",
     "abort",
     "abortIf",

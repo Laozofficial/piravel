@@ -36,7 +36,8 @@ config = {'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'd
     write(project, "app/__init__.py", "")
     write(project, "app/Models/__init__.py", "")
     write(project, "app/Models/User.py", """
-from piravel import Model, Notifiable
+from piravel import Notifiable
+from snakeorm import Model
 
 class User(Model, Notifiable):
     table = 'users'
@@ -99,7 +100,7 @@ class Ping(Notification):
         return 'ping'
 """)
     write(project, "database/migrations/2024_01_01_000000_create_users_table.py", """
-from piravel import Migration, Schema
+from snakeorm import Migration, Schema
 
 class CreateUsersTable(Migration):
     def up(this):
@@ -122,7 +123,8 @@ def test_notifications_reach_mail_and_database_channels(project, console):
     assert code == 0, err
     write(project, "routes/web.py", """
 import json
-from piravel import DB, Mail, Notification, Route
+from piravel import Mail, Notification, Route
+from snakeorm import DB
 from app.Models.User import User
 from app.Notifications.InvoicePaid import InvoicePaid, Ping, Queued, Quiet, SmsChannel, Welcome
 

@@ -1,4 +1,5 @@
-from piravel import Seeder, public
+from piravel import public
+from snakeorm import Seeder
 
 
 class {{ class }}(Seeder):

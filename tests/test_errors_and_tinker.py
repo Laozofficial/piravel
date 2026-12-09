@@ -19,7 +19,8 @@ def write(project, relativePath, content):
 
 
 ROUTES = """
-from piravel import Route, DB
+from piravel import Route
+from snakeorm import DB
 
 def missingTable():
     return DB.table('posts').get()
@@ -98,7 +99,7 @@ def test_solutions_can_be_registered_and_payloads_built():
 
 def test_tinker_runs_code_inside_the_application(project, console):
     write(project, "config/database.py", "config = {'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'database': 'database/database.sqlite'}}}\n")
-    write(project, "app/Models/Note.py", "from piravel import Model\n\nclass Note(Model):\n    table = 'notes'\n    fillable = ['body']\n")
+    write(project, "app/Models/Note.py", "from snakeorm import Model\n\nclass Note(Model):\n    table = 'notes'\n    fillable = ['body']\n")
     code, out, err = run(console, "tinker", "--execute=Str.slug('Hello Tinker')")
     assert code == 0, out + err
     assert "'hello-tinker'" in out
