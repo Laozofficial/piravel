@@ -16,6 +16,8 @@ class GeneratorCommand(Command):
     type: str = "Class"
     folder: tuple[str, ...] = ()
     suffix: str = ""
+    # Re-export the new class from its package's __init__.py (models, controllers). Tests are not.
+    exportClass: bool = True
 
     def root(this) -> Path:
         try:
@@ -55,7 +57,8 @@ class GeneratorCommand(Command):
         path.parent.mkdir(parents=True, exist_ok=True)
         this._ensurePackage(path.parent)
         path.write_text(this.render(stub, {"class": className, **replacements}), encoding="utf-8", newline="\n")
-        this._export(path.parent, className)
+        if this.exportClass:
+            this._export(path.parent, className)
         this.info(f"{this.type} [{path.relative_to(this.root()).as_posix()}] created successfully.")
         return path
 

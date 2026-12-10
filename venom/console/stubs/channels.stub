@@ -1,0 +1,11 @@
+"""Broadcast channels: who may listen on each private and presence channel.
+
+A callback receives the signed-in user, then the parts of the channel name in braces. Return True
+to let them in. For a presence channel, return a dict about the user instead: everyone on the
+channel sees it.
+"""
+
+from venom import Broadcast
+
+
+Broadcast.channel('app.Models.User.{id}', lambda user, id: str(user.id) == str(id))

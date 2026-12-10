@@ -19,7 +19,7 @@
     Notification.send(users, InvoicePaid(invoice))          # the facade
     Notification.route('mail', 'taylor@example.com').notify(InvoicePaid(invoice))   # on demand
 
-Channels: mail, database (venom notifications:table), broadcast (logged until broadcasting lands),
+Channels: mail, database (venom notifications:table), broadcast (through venom.broadcasting),
 plus any class with send(notifiable, notification) or Notification.extend(). A notification that
 inherits ShouldQueue goes through the queue. Notification.fake() carries the assertions.
 """
@@ -532,15 +532,68 @@ class DatabaseChannel:
 
 
 class BroadcastChannel:
-    """Broadcasting has no transport yet; the event goes to the log so nothing is lost silently."""
+    """Sends the notification over broadcasting, as the event Laravel Echo's .notification() listens for."""
+
+    EVENT = r"Illuminate\Notifications\Events\BroadcastNotificationCreated"
 
     def send(this, notifiable: Any, notification: Notification) -> Any:
-        from venom.log import Log
+        from venom.broadcasting import manager
 
         message = notification.toBroadcast(notifiable)
-        data = message.data if isinstance(message, BroadcastMessage) else message
-        Log.info(f"Broadcast notification {notification.broadcastType()}", {"data": data, "notifiable": _morphClass(notifiable)})
-        return data
+        data = dict(message.data if isinstance(message, BroadcastMessage) else (message or {}))
+        payload = {**data, "id": notification.id, "type": notification.broadcastType()}
+        channels = this.channelsFor(notifiable, notification)
+        event = _BroadcastNotificationCreated(channels, payload, this.EVENT)
+        if isinstance(message, BroadcastMessage) and message.connection:
+            event.broadcastConnection = message.connection
+        manager.event(event)
+        return payload
+
+    def channelsFor(this, notifiable: Any, notification: Notification) -> list[Any]:
+        from venom.broadcasting import PrivateChannel
+
+        broadcastOn = getattr(notification, "broadcastOn", None)
+        if callable(broadcastOn):
+            channels = broadcastOn()
+            if channels:
+                return channels if isinstance(channels, list) else [channels]
+        custom = getattr(notifiable, "receivesBroadcastNotificationsOn", None)
+        if callable(custom):
+            found = custom(notification) if _acceptsArgument(custom) else custom()
+            return [PrivateChannel(str(item)) if isinstance(item, str) else item for item in (found if isinstance(found, list) else [found])]
+        # app.Models.User with id 1 listens on private-app.Models.User.1, as Laravel's App.Models.User.1
+        cls = type(notifiable)
+        module = cls.__module__
+        base = module if module.endswith("." + cls.__name__) else f"{module}.{cls.__name__}"
+        key = notifiable.getKey() if hasattr(notifiable, "getKey") else getattr(notifiable, "id", "")
+        return [PrivateChannel(f"{base}.{key}")]
+
+
+class _BroadcastNotificationCreated:
+    broadcastConnection: Any = None
+
+    def __init__(this, channels: list[Any], payload: dict[str, Any], name: str) -> None:
+        this._channels = channels
+        this._payload = payload
+        this._name = name
+
+    def broadcastOn(this) -> list[Any]:
+        return this._channels
+
+    def broadcastAs(this) -> str:
+        return this._name
+
+    def broadcastWith(this) -> dict[str, Any]:
+        return this._payload
+
+
+def _acceptsArgument(callback: Callable[..., Any]) -> bool:
+    import inspect
+
+    try:
+        return len(inspect.signature(callback).parameters) >= 1
+    except (TypeError, ValueError):
+        return False
 
 
 class ChannelManager:

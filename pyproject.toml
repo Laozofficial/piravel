@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "venom-framework"
-version = "0.0.5"
+version = "0.0.6"
 description = "Laravel for people who have never written Python."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -24,7 +24,7 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.3,<0.1", "venom-auth>=0.0.3,<0.1", "venom-validator>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10", "cryptography>=42"]
+dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.3,<0.1", "venom-auth>=0.0.4,<0.1", "venom-validator>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10", "cryptography>=42"]
 
 [project.optional-dependencies]
 # The ORM is a package of its own, so any ORM can take its place (docs/design.md, section 16).
@@ -87,6 +87,9 @@ serve = "venom.console.commands.serve:ServeCommand"
 "make:model" = "venom.console.commands.make.model:MakeModelCommand"
 "make:migration" = "venom.console.commands.make.migration:MakeMigrationCommand"
 "make:request" = "venom.console.commands.make.simple:MakeRequestCommand"
+"make:test" = "venom.console.commands.make.simple:MakeTestCommand"
+"install:broadcasting" = "venom.console.commands.broadcasting:InstallBroadcastingCommand"
+"broadcast:serve" = "venom.console.commands.broadcasting:BroadcastServeCommand"
 "make:resource" = "venom.console.commands.make.simple:MakeResourceCommand"
 "make:policy" = "venom.console.commands.make.simple:MakePolicyCommand"
 "make:middleware" = "venom.console.commands.make.simple:MakeMiddlewareCommand"

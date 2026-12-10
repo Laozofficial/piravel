@@ -1,0 +1,8 @@
+from venom.testing import TestCase
+
+
+class {{ class }}(TestCase):
+    def test_the_page_loads(this):
+        response = this.get('/')
+
+        response.assertStatus(200)
