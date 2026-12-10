@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
+
+if TYPE_CHECKING:
+    from venom.auth.user_type import TypedAuthScope
 
 
 def throw(exception: BaseException) -> NoReturn:
@@ -25,8 +28,8 @@ def session(key: str | dict | None = None, default: Any = None) -> Any:
     return current.get(key, default)
 
 
-def auth(guard: str | None = None) -> Any:
-    """auth() is the request's Auth; auth('api') is one guard."""
+def auth(guard: str | None = None) -> "TypedAuthScope":
+    """auth() is the request's Auth; auth('api') is one guard. Typed so auth().user() is the app's User."""
     from venom.auth import currentAuth
 
     scope = currentAuth()
@@ -87,20 +90,23 @@ def route(name: str, params: dict | Any = None) -> str:
     from venom.routing import Route
 
     if params is not None and not isinstance(params, dict):
-        key = getattr(params, "getRouteKey", lambda: getattr(params, "id", params))()
         from venom.routing.route import parameterNames
 
         definition = Route.router.byName(name)
         names = parameterNames(definition.uri) if definition else []
-        params = {names[0]: key} if names else {}
+        # The model itself, so a {post:slug} route fills in the slug rather than the id
+        params = {names[0]: params} if names else {}
     return Route.router.url(name, params)
 
 
 def url(path: str = "") -> str:
+    """url('posts') is an absolute URL; url() is the base URL, and url().previous(), url().current()
+    and the rest of the URL generator work on it."""
+    from venom.routing.url_generator import UrlString
     from venom.support.config import config
 
     base = str(config("app.url") or "").rstrip("/")
-    return f"{base}/{path.lstrip('/')}" if path else base
+    return f"{base}/{path.lstrip('/')}" if path else UrlString(base)
 
 
 def class_basename(value: Any) -> str:
@@ -309,13 +315,32 @@ def rescue(callback: Any, rescueValue: Any = None, report: Any = True) -> Any:
 
 
 def report(exception: BaseException | str) -> None:
-    """Send an exception to the log, as an unhandled one would be, and carry on."""
+    """Send an exception to the exception handler, as an unhandled one would be, and carry on.
+    The handler's dontReport list, report callbacks and levels apply (bootstrap/app.py withExceptions)."""
     from venom.log import Log
 
     if isinstance(exception, str):
         Log.error(exception)
         return
+    from venom.foundation.exceptions import currentExceptions
+
+    handler = currentExceptions()
+    if handler is not None:
+        handler.reportException(exception)
+        return
     Log.error(f"{type(exception).__name__}: {exception}", {"exception": exception})
+
+
+def report_if(condition: Any, exception: BaseException | str) -> None:
+    """report() when the condition holds."""
+    if value(condition):
+        report(exception)
+
+
+def report_unless(condition: Any, exception: BaseException | str) -> None:
+    """report() unless the condition holds."""
+    if not value(condition):
+        report(exception)
 
 
 def info(message: Any, context: dict[str, Any] | None = None) -> None:

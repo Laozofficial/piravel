@@ -7,8 +7,12 @@ synchronous and an action never sees `await`.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qsl
+
+
+if TYPE_CHECKING:
+    from venom.auth.user_type import CurrentUser
 
 
 class Request:
@@ -212,13 +216,22 @@ class Request:
 
         return context().get("session") is not None
 
-    def user(this, guard: str | None = None) -> Any:
+    def user(this, guard: str | None = None) -> "CurrentUser | None":
         """The logged-in user, from the default guard or the one named."""
         if "user" in this.attributes:
             return this.attributes["user"]
         from venom.auth import currentAuth
 
         return currentAuth().guard(guard).user()
+
+    def hasValidSignature(this, absolute: bool = True, ignoreQuery: list[str] | None = None) -> bool:
+        """True when this URL came from URL.signedRoute and has not expired."""
+        from venom.routing.url_generator import UrlGenerator
+
+        return UrlGenerator().hasValidSignature(this, absolute, ignoreQuery)
+
+    def hasValidRelativeSignature(this, ignoreQuery: list[str] | None = None) -> bool:
+        return this.hasValidSignature(False, ignoreQuery)
 
     def old(this, key: str | None = None, default: Any = None) -> Any:
         return this.session().getOldInput(key, default) if this.hasSession() else default

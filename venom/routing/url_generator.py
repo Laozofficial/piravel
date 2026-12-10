@@ -7,11 +7,23 @@ still works.
         urls.route('posts.show', {'post': 1})
         urls.current()             # 'https://example.com/posts/1', without the query string
         urls.previous('/')         # the last page this visitor saw, or the fallback
+
+Signed URLs, as Laravel makes them: an HMAC-SHA256 of the URL under the app key, in a
+`signature` query parameter, plus `expires` (a Unix time) for a temporary one.
+
+    URL.signedRoute('unsubscribe', {'user': 1})
+    URL.temporarySignedRoute('unsubscribe', 30 * 60, {'user': 1})   # seconds, a timedelta or a datetime
+    Route.post('/unsubscribe/{user}', ...).name('unsubscribe').middleware('signed')
 """
 
 from __future__ import annotations
 
+import datetime as dt
+import hashlib
+import hmac
+import time
 from typing import Any
+from urllib.parse import parse_qsl, urlencode
 
 
 class UrlGenerator:
@@ -62,8 +74,153 @@ class UrlGenerator:
         request = this._request()
         return request.root() if request is not None else this.to()
 
+    # Signed URLs ------------------------------------------------------------------------------------
+
+    def signedRoute(this, name: str, parameters: dict | Any = None, expiration: Any = None,
+                    absolute: bool = True) -> str:
+        """The named route's URL with a signature, so a visitor cannot change any of it."""
+        from venom.routing import Route
+
+        if parameters is not None and not isinstance(parameters, dict):
+            definition = Route.router.byName(name)
+            names = definition.parameterNames() if definition else []
+            parameters = {names[0]: parameters} if names else {}
+        values = dict(parameters or {})
+        for reserved in ("signature", "expires"):
+            if reserved in values:
+                raise ValueError(f'"{reserved}" is a reserved parameter when generating a signed route URL.')
+        if expiration is not None:
+            values["expires"] = expiresAt(expiration)
+        values = dict(sorted(values.items()))
+        target = this.route(name, values)
+        if absolute and not target.startswith(("http://", "https://")):
+            target = this.root().rstrip("/") + target
+        separator = "&" if "?" in target else "?"
+        return f"{target}{separator}signature={signUrl(target)}"
+
+    def temporarySignedRoute(this, name: str, expiration: Any, parameters: dict | Any = None,
+                             absolute: bool = True) -> str:
+        return this.signedRoute(name, parameters, expiration, absolute)
+
+    def hasValidSignature(this, request: Any = None, absolute: bool = True, ignoreQuery: list[str] | None = None) -> bool:
+        request = request if request is not None else this._request()
+        if request is None:
+            return False
+        return this.hasCorrectSignature(request, absolute, ignoreQuery) and this.signatureHasNotExpired(request)
+
+    def hasValidRelativeSignature(this, request: Any = None, ignoreQuery: list[str] | None = None) -> bool:
+        return this.hasValidSignature(request, False, ignoreQuery)
+
+    def hasCorrectSignature(this, request: Any, absolute: bool = True, ignoreQuery: list[str] | None = None) -> bool:
+        ignored = {"signature", *(ignoreQuery or [])}
+        pairs = [(key, value) for key, value in parse_qsl(request.scope.get("query_string", b"").decode("utf-8"),
+                                                          keep_blank_values=True) if key not in ignored]
+        base = (request.root() + request.url()) if absolute else request.url()
+        original = base + (f"?{urlencode(pairs)}" if pairs else "")
+        given = str(request.query("signature") or "")
+        return bool(given) and hmac.compare_digest(signUrl(original), given)
+
+    def signatureHasNotExpired(this, request: Any) -> bool:
+        expires = request.query("expires")
+        if expires in (None, ""):
+            return True
+        try:
+            return time.time() <= int(expires)
+        except (TypeError, ValueError):
+            return False
+
+    # Defaults ---------------------------------------------------------------------------------------
+
+    def defaults(this, values: dict[str, Any]) -> None:
+        """Values every generated route URL uses for a parameter it was not given: {'locale': 'en'}."""
+        from venom.routing import Route
+
+        Route.router.defaultParameters.update(values)
+
+    def getDefaultParameters(this) -> dict[str, Any]:
+        from venom.routing import Route
+
+        return dict(Route.router.defaultParameters)
+
     @staticmethod
     def _request() -> Any:
         from venom.foundation.context import context
 
         return context().request
+
+
+def expiresAt(expiration: Any) -> int:
+    """A Unix time from seconds from now, a timedelta, or a datetime."""
+    if isinstance(expiration, dt.datetime):
+        return int(expiration.timestamp())
+    if isinstance(expiration, dt.timedelta):
+        return int(time.time() + expiration.total_seconds())
+    return int(time.time() + float(expiration))
+
+
+def signUrl(url: str) -> str:
+    from venom.encryption import parseKey
+    from venom.support.config import config
+
+    key = parseKey(str(config("app.key") or ""))
+    return hmac.new(key, url.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+class URL:
+    """The URL facade: URL.to(), URL.route(), URL.signedRoute(), URL.defaults(), URL.previous()."""
+
+    @staticmethod
+    def generator() -> UrlGenerator:
+        return UrlGenerator()
+
+    @classmethod
+    def to(cls, path: str = "") -> str:
+        return cls.generator().to(path)
+
+    @classmethod
+    def route(cls, name: str, params: dict | Any = None) -> str:
+        return cls.generator().route(name, params)
+
+    @classmethod
+    def asset(cls, path: str) -> str:
+        return cls.generator().asset(path)
+
+    @classmethod
+    def current(cls) -> str:
+        return cls.generator().current()
+
+    @classmethod
+    def full(cls) -> str:
+        return cls.generator().full()
+
+    @classmethod
+    def previous(cls, fallback: str | None = None) -> str:
+        return cls.generator().previous(fallback)
+
+    @classmethod
+    def signedRoute(cls, name: str, parameters: dict | Any = None, expiration: Any = None, absolute: bool = True) -> str:
+        return cls.generator().signedRoute(name, parameters, expiration, absolute)
+
+    @classmethod
+    def temporarySignedRoute(cls, name: str, expiration: Any, parameters: dict | Any = None, absolute: bool = True) -> str:
+        return cls.generator().temporarySignedRoute(name, expiration, parameters, absolute)
+
+    @classmethod
+    def hasValidSignature(cls, request: Any = None, absolute: bool = True, ignoreQuery: list[str] | None = None) -> bool:
+        return cls.generator().hasValidSignature(request, absolute, ignoreQuery)
+
+    @classmethod
+    def hasValidRelativeSignature(cls, request: Any = None, ignoreQuery: list[str] | None = None) -> bool:
+        return cls.generator().hasValidRelativeSignature(request, ignoreQuery)
+
+    @classmethod
+    def defaults(cls, values: dict[str, Any]) -> None:
+        cls.generator().defaults(values)
+
+
+class UrlString(str):
+    """What url() returns: still the base URL string, but url().previous(), url().current() and the
+    rest of the generator work on it, as Laravel's url() with no arguments does."""
+
+    def __getattr__(this, name: str) -> Any:
+        return getattr(UrlGenerator(), name)

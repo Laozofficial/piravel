@@ -29,6 +29,13 @@ class TokenMismatchException(HttpException):
         super().__init__(419, message)
 
 
+class InvalidSignatureException(HttpException):
+    """A signed URL whose signature is wrong or has expired: a 403, as in Laravel."""
+
+    def __init__(this, message: str = "Invalid signature.") -> None:
+        super().__init__(403, message)
+
+
 def abort(status: int, message: str | None = None, headers: dict[str, str] | None = None) -> Any:
     raise HttpException(status, message, headers)
 

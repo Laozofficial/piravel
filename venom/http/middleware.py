@@ -15,6 +15,10 @@ Middleware is registered in bootstrap/app.py (Laravel 11's shape) or a service p
 Routes name middleware by alias: `Route.get(...).middleware('auth', 'can:update,post')`. A
 middleware's `handle` may take the request only, or the request and its parameters; the
 part after the colon is split on commas and passed as extra positional strings.
+
+A middleware with a terminate(request, response) method has it called after the response has
+been sent, for work the visitor should not wait for. The priority list keeps framework middleware
+in a stable order (cookies, then the session, then auth...) wherever a route names them.
 """
 
 from __future__ import annotations
@@ -24,10 +28,19 @@ from typing import Any, Callable
 
 
 class Middleware:
-    """Extend this and write handle(this, request, next)."""
+    """Extend this and write handle(this, request, next). Add terminate(this, request, response)
+    to run code after the response has gone out."""
 
     def handle(this, request: Any, next: Callable[[Any], Any], *parameters: str) -> Any:
         return next(request)
+
+
+class PriorityList(list):
+    """The middleware priority list. Call it to replace the order: app.middleware.priority([...])."""
+
+    def __call__(this, middleware: list[Any]) -> "PriorityList":
+        this[:] = list(middleware)
+        return this
 
 
 class MiddlewareRegistry:
@@ -35,7 +48,13 @@ class MiddlewareRegistry:
         this.globalMiddleware: list[Any] = []
         this.groups: dict[str, list[Any]] = {"web": [], "api": []}
         this.aliases: dict[str, Any] = {}
-        this.priority: list[Any] = []
+        this.priority: PriorityList = PriorityList()
+        # Middleware that wraps the whole application before routing (CORS, maintenance mode):
+        # it sees every request, even one no route matches.
+        this.httpMiddleware: list[Any] = []
+        this.httpMiddlewareOptions: dict[Any, dict[str, Any]] = {}
+        # Names and paths given to encryptCookies(), validateCsrfTokens() and validateSignatures()
+        this.exclusions: dict[str, list[str]] = {}
 
     # Global ---------------------------------------------------------------------------------------
 
@@ -49,6 +68,9 @@ class MiddlewareRegistry:
 
     def remove(this, *middleware: Any) -> "MiddlewareRegistry":
         this.globalMiddleware = [item for item in this.globalMiddleware if item not in middleware]
+        this.httpMiddleware = [item for item in this.httpMiddleware
+                               if item not in middleware and not any(isinstance(item, type) and isinstance(removed, type)
+                                                                     and issubclass(item, removed) for removed in middleware)]
         for group in this.groups.values():
             group[:] = [item for item in group if item not in middleware]
         return this
@@ -88,6 +110,81 @@ class MiddlewareRegistry:
             this.removeFromGroup(name, *remove)
         return this
 
+    # Laravel 11's shortcuts ---------------------------------------------------------------------------
+
+    def encryptCookies(this, exclude: list[str] | None = None, **options: Any) -> "MiddlewareRegistry":
+        """Cookies that stay plain text: encryptCookies(exclude=['theme'])."""
+        this.exclusions.setdefault("encryptCookies", []).extend(exclude or options.get("except") or [])
+        return this
+
+    def validateCsrfTokens(this, exclude: list[str] | None = None, **options: Any) -> "MiddlewareRegistry":
+        """URIs that skip the CSRF check: validateCsrfTokens(exclude=['stripe/*'])."""
+        this.exclusions.setdefault("validateCsrfTokens", []).extend(exclude or options.get("except") or [])
+        return this
+
+    def validateSignatures(this, exclude: list[str] | None = None, **options: Any) -> "MiddlewareRegistry":
+        """Query parameters the `signed` middleware ignores, such as tracking tags."""
+        this.exclusions.setdefault("validateSignatures", []).extend(exclude or options.get("except") or [])
+        return this
+
+    def preventRequestsDuringMaintenance(this, exclude: list[str] | None = None, **options: Any) -> "MiddlewareRegistry":
+        """Paths that keep working while the application is down: (exclude=['webhooks/*'])."""
+        from venom.foundation.maintenance import PreventRequestsDuringMaintenance
+
+        settings = this.httpMiddlewareOptions.setdefault(PreventRequestsDuringMaintenance, {})
+        settings["exclude"] = list(dict.fromkeys([*settings.get("exclude", []), *(exclude or options.get("except") or [])]))
+        return this
+
+    def prependToPriorityList(this, before: Any, prepend: Any) -> "MiddlewareRegistry":
+        """Put `prepend` in the priority list just before `before`."""
+        if prepend in this.priority:
+            this.priority.remove(prepend)
+        index = this.priority.index(before) if before in this.priority else 0
+        this.priority.insert(index, prepend)
+        return this
+
+    def appendToPriorityList(this, after: Any, append: Any) -> "MiddlewareRegistry":
+        if append in this.priority:
+            this.priority.remove(append)
+        index = this.priority.index(after) + 1 if after in this.priority else len(this.priority)
+        this.priority.insert(index, append)
+        return this
+
+    def configure(this, settings: dict[str, Any] | None) -> "MiddlewareRegistry":
+        """config/middleware.py: {'groups': {...}, 'aliases': {...}, 'append': [...], 'priority': [...]}.
+        Entries are classes, alias names, or dotted class paths ('app.Http.Middleware.Track')."""
+        if not isinstance(settings, dict):
+            return this
+        for name, members in (settings.get("groups") or {}).items():
+            this.group(name, [_importIfDotted(member, this) for member in members])
+        for name, middleware in (settings.get("aliases") or {}).items():
+            this.alias(name, _importIfDotted(middleware, this))
+        for middleware in settings.get("append") or []:
+            this.append(_importIfDotted(middleware, this))
+        for middleware in settings.get("prepend") or []:
+            this.prepend(_importIfDotted(middleware, this))
+        if settings.get("priority"):
+            this.priority([_importIfDotted(member, this) for member in settings["priority"]])
+        return this
+
+    def sortByPriority(this, resolved: list[tuple[Any, list[str]]]) -> list[tuple[Any, list[str]]]:
+        """Middleware in the priority list keep its relative order; everything else stays where it was."""
+        if not this.priority:
+            return resolved
+
+        def rank(item: Any) -> int | None:
+            for index, prioritised in enumerate(this.priority):
+                if item is prioritised or (isinstance(item, type) and isinstance(prioritised, type) and issubclass(item, prioritised)):
+                    return index
+            return None
+
+        slots = [index for index, (item, _parameters) in enumerate(resolved) if rank(item) is not None]
+        ordered = sorted((resolved[index] for index in slots), key=lambda entry: rank(entry[0]))
+        result = list(resolved)
+        for slot, entry in zip(slots, ordered):
+            result[slot] = entry
+        return result
+
     # Aliases ----------------------------------------------------------------------------------------
 
     def alias(this, name: str | dict[str, Any], middleware: Any = None) -> "MiddlewareRegistry":
@@ -123,6 +220,9 @@ class MiddlewareRegistry:
                 if name in this.aliases:
                     add(this.aliases[name], parameters)
                     return
+                if "." in name:
+                    add(_importClass(name), parameters)
+                    return
                 raise LookupError(
                     f"Middleware [{name}] is not registered. Add `app.middleware.alias('{name}', YourMiddleware)` "
                     f"in bootstrap/app.py or a service provider.")
@@ -130,7 +230,7 @@ class MiddlewareRegistry:
 
         for item in names:
             expand(item)
-        return resolved
+        return this.sortByPriority(resolved)
 
 
 class Pipeline:
@@ -140,17 +240,20 @@ class Pipeline:
         this.middleware = middleware
         this.destination = destination
 
-    def run(this, request: Any) -> Any:
-        return this._step(0)(request)
+    def run(this, request: Any, terminable: list[Any] | None = None) -> Any:
+        """terminable collects the instances that have terminate(), for after the response is sent."""
+        return this._step(0, terminable)(request)
 
-    def _step(this, index: int) -> Callable[[Any], Any]:
+    def _step(this, index: int, terminable: list[Any] | None = None) -> Callable[[Any], Any]:
         if index >= len(this.middleware):
             return this.destination
         middlewareClass, parameters = this.middleware[index]
-        nextStep = this._step(index + 1)
+        nextStep = this._step(index + 1, terminable)
 
         def runMiddleware(request: Any) -> Any:
             instance = middlewareClass() if isinstance(middlewareClass, type) else middlewareClass
+            if terminable is not None and callable(getattr(instance, "terminate", None)):
+                terminable.append(instance)
             handler = getattr(instance, "handle", instance)
             if parameters and _acceptsParameters(handler):
                 return handler(request, nextStep, *parameters)
@@ -166,3 +269,38 @@ def _acceptsParameters(handler: Callable) -> bool:
         return True
     named = [parameter for parameter in parameters if parameter.name != "this"]
     return len(named) > 2 or any(parameter.kind is inspect.Parameter.VAR_POSITIONAL for parameter in named)
+
+
+def _importClass(dotted: str) -> Any:
+    """'app.Http.Middleware.TrackVisits' as the class TrackVisits in that module (or its package)."""
+    import importlib
+
+    moduleName, _dot, className = dotted.rpartition(".")
+    try:
+        module = importlib.import_module(dotted)
+        found = getattr(module, className, None)
+        if found is not None:
+            return found
+    except ModuleNotFoundError:
+        pass
+    module = importlib.import_module(moduleName)
+    found = getattr(module, className, None)
+    if found is None:
+        raise LookupError(f"Middleware [{dotted}] was not found: no class {className} in {moduleName}.")
+    return found
+
+
+def _importIfDotted(entry: Any, registry: MiddlewareRegistry) -> Any:
+    if isinstance(entry, str) and "." in entry and entry.split(":", 1)[0] not in registry.aliases:
+        return _importClass(entry)
+    return entry
+
+
+def registeredExclusions(kind: str) -> list[str]:
+    """The exclusions the running application registered for one middleware."""
+    try:
+        from venom.foundation.application import Application
+
+        return list(Application.current().middleware.exclusions.get(kind, []))
+    except Exception:  # noqa: BLE001  (outside an application there are none)
+        return []
