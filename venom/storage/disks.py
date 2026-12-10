@@ -471,11 +471,23 @@ def _openSftp(config: dict[str, Any]) -> Any:
     key = None
     privateKey = config.get("privateKey")
     if privateKey:
-        source = str(privateKey)
-        key = (paramiko.RSAKey.from_private_key(io.StringIO(source), password=config.get("passphrase"))
-               if "PRIVATE KEY" in source else paramiko.RSAKey.from_private_key_file(source, password=config.get("passphrase")))
+        key = _loadPrivateKey(paramiko, str(privateKey), config.get("passphrase"))
     transport.connect(username=config.get("username"), password=config.get("password"), pkey=key)
     return paramiko.SFTPClient.from_transport(transport)
+
+
+def _loadPrivateKey(paramiko: Any, source: str, passphrase: Any) -> Any:
+    """An Ed25519, ECDSA or RSA key, given as the key text or a path to its file."""
+    keyClasses = [getattr(paramiko, name) for name in ("Ed25519Key", "ECDSAKey", "RSAKey") if hasattr(paramiko, name)]
+    lastError: Exception | None = None
+    for keyClass in keyClasses:
+        try:
+            if "PRIVATE KEY" in source:
+                return keyClass.from_private_key(io.StringIO(source), password=passphrase)
+            return keyClass.from_private_key_file(source, password=passphrase)
+        except paramiko.SSHException as error:
+            lastError = error
+    raise ValueError(f"The sftp disk could not read its privateKey as an Ed25519, ECDSA or RSA key: {lastError}")
 
 
 __all__ = ["DelegatingDisk", "FtpDisk", "ReadOnlyDisk", "ScopedDisk", "SftpDisk"]

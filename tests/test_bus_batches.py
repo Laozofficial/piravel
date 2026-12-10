@@ -104,6 +104,8 @@ def test_a_batch_on_the_sync_queue_runs_its_callbacks_and_reports_progress(proje
     fake.assertBatched(lambda pending: pending.batchName == "faked" and pending.options["queue"] == "imports"
                        and len(pending.jobs) == 1)
     fake.assertBatchCount(1)
+    Bus.assertBatched(lambda pending: pending.batchName == "faked")   # on the facade, as in Laravel
+    Bus.assertBatchCount(1)
     Bus.restore()
     assert "import:3" not in seen(project)
 

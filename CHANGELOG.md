@@ -30,6 +30,15 @@ read and patched:
 - Needs venom-orm 0.0.6 or later, whose changes are in [its release notes](https://venom.twelveai.app/docs/0.x/package-releases#venom-orm-0-0-6).
 - Cookies set by the app are encrypted in the `web` group. Cookies written before this release are read as absent once, then set again.
 - Files in `public/` are served only when they exist, so `Route.fallback` handles every other unmatched URL.
+- A queued job is stopped after 60 seconds unless it sets `timeout` (Laravel's worker default). Set `timeout = 0` on a job that may run longer.
+- `ThrottlesExceptions(maxAttempts, decaySeconds)` takes its window in seconds, as in Laravel 12; `backoff()` stays in minutes.
+
+### Fixed
+
+- `Bus.assertBatched`, `Bus.assertBatchCount` and `Bus.assertNothingBatched` work on the facade after `Bus.fake()`.
+- SFTP disks accept Ed25519 and ECDSA keys, not only RSA.
+- `this.seed()` in tests honours `WithoutModelEvents`.
+- The `DB` facade has `listen`, `afterCommit`, `disconnect` and `reconnect`.
 
 ## [0.0.10] - 2026-12-10
 

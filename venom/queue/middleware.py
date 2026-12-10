@@ -114,12 +114,13 @@ class RateLimited:
 
 
 class ThrottlesExceptions:
-    """After maxAttempts exceptions within decayMinutes, stop running the job and release it until
-    the window passes: kind to a third party service that is down."""
+    """After maxAttempts exceptions within decaySeconds, stop running the job and release it until
+    the window passes: kind to a third party service that is down. As in Laravel 12 the window is
+    in seconds, ThrottlesExceptions(10, 5 * 60), and backoff() in minutes."""
 
-    def __init__(this, maxAttempts: int = 10, decayMinutes: float = 10) -> None:
+    def __init__(this, maxAttempts: int = 10, decaySeconds: float = 600) -> None:
         this.maxAttempts = int(maxAttempts)
-        this.decaySeconds = int(decayMinutes * 60)
+        this.decaySeconds = int(decaySeconds)
         this.retryAfterSeconds = 0
         this.key = ""
         this.whenCallback: Callable[[BaseException], bool] | None = None
