@@ -11,6 +11,16 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-10
+
+### Added
+
+- `venom model:types`, from venom-orm 0.0.4: type stubs for your models in a hidden `.venom/types` folder, so your editor knows their columns and relationships and flags a name a model does not have. Opt-in; nothing is written until it runs.
+
+### Changed
+
+- The database extras need venom-orm 0.0.4 or later.
+
 ## [0.0.5] - 2026-12-10
 
 ### Added
