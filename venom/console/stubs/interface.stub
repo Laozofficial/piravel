@@ -1,0 +1,7 @@
+from typing import Protocol
+
+
+class {{ class }}(Protocol):
+    """An interface: any class with these methods satisfies it, no inheritance needed."""
+
+    pass

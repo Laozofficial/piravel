@@ -11,6 +11,26 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.11] - 2026-12-10
+
+### Added
+
+- Routing: parameter constraints (`where`, `whereNumber`, `whereAlpha`, `whereAlphaNumeric`, `whereUuid`, `whereUlid`, `whereIn`, `Route.pattern`), custom binding keys (`{post:slug}`) and scoped bindings, `Route.bind`, `Route.model`, `missing()`, `withTrashed()`, subdomain routing with `Route.domain`, `Route.controller` groups, `withoutMiddleware`, singleton resources, shallow and scoped resources, `permanentRedirect`, `Route.current()` and the current route helpers.
+- Signed URLs: `URL.signedRoute`, `URL.temporarySignedRoute`, `hasValidSignature` and the `signed` middleware. `URL.defaults`.
+- Middleware priority, terminable middleware, CORS (`HandleCors`, `config/cors.py`), encrypted cookies (`EncryptCookies`) and the `Cookie` facade.
+- The `/up` health route, maintenance mode (`venom down`, `venom up`, secret bypass, pre-rendered page) and `config:cache`, `route:cache`, `event:cache`, `optimize` and their `:clear` commands.
+- `Application.configure(...).withRouting().withMiddleware().withExceptions().create()` and the exception settings (`report`, `render`, `respond`, `dontReport`, `level`, `context`, `throttle`, `dontReportDuplicates`); `report_if` and `report_unless`.
+- Queues: job batches (`Bus.batch`), job middleware (`WithoutOverlapping`, `RateLimited`, `ThrottlesExceptions`, `Skip`), `timeout`, `failOnTimeout`, `maxExceptions`, `ShouldBeEncrypted`, `queue:monitor`, `queue:prune-failed`, `queue:prune-batches` and an SQS driver (`venom-framework[sqs]`).
+- Slack and Vonage notifications, a Slack log channel, a Redis session driver, SFTP, FTP, scoped and read-only disks (`venom-framework[sftp]`).
+- Generators: `make:cast`, `make:observer`, `make:rule`, `make:provider`, `make:channel`, `make:exception`, `make:enum`, `make:interface`, `make:class`, `make:trait`, `make:scope`; `vendor:publish`, `stub:publish`, `Artisan.call` and the console prompts.
+- Testing: database assertions, `DatabaseMigrations` and `DatabaseTransactions`, `this.artisan(...)` expectations, `mock`, `partialMock` and `spy`, time travel, request builders, auth and JSON assertions, and `Exceptions.fake()`.
+
+### Changed
+
+- Needs venom-orm 0.0.6 or later, whose changes are in [its release notes](https://venom.twelveai.app/docs/0.x/package-releases#venom-orm-0-0-6).
+- Cookies set by the app are encrypted in the `web` group. Cookies written before this release are read as absent once, then set again.
+- Files in `public/` are served only when they exist, so `Route.fallback` handles every other unmatched URL.
+
 ## [0.0.10] - 2026-12-10
 
 ### Added
@@ -120,7 +140,13 @@ read and patched:
 
 The first release. The framework. `response().view(name, data, status)` renders the view with any status.
 
-[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.5...0.x
+[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.11...0.x
+[0.0.11]: https://github.com/Laozofficial/venom/compare/v0.0.10...v0.0.11
+[0.0.10]: https://github.com/Laozofficial/venom/compare/v0.0.9...v0.0.10
+[0.0.9]: https://github.com/Laozofficial/venom/compare/v0.0.8...v0.0.9
+[0.0.8]: https://github.com/Laozofficial/venom/compare/v0.0.7...v0.0.8
+[0.0.7]: https://github.com/Laozofficial/venom/compare/v0.0.6...v0.0.7
+[0.0.6]: https://github.com/Laozofficial/venom/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/Laozofficial/venom/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/Laozofficial/venom/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/Laozofficial/venom/compare/v0.0.2...v0.0.3

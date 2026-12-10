@@ -1,0 +1,6 @@
+class {{ class }}:
+    """A reusable query scope. Use it on a model: published = Scope({{ class }}())"""
+
+    def __call__(this, query, *arguments):
+        """Apply the scope to the query and return it."""
+        return query

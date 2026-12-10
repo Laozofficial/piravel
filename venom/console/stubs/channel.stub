@@ -1,0 +1,6 @@
+class {{ class }}:
+    """A broadcast channel class. Register it in routes/channels.py: Broadcast.channel('orders.{order}', {{ class }})"""
+
+    def join(this, user, *parameters):
+        """Authenticate the user's access to the channel. Return True, False, or the user's data for a presence channel."""
+        return True

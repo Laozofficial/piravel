@@ -1,0 +1,7 @@
+from venom import ValidationRule
+
+
+class {{ class }}(ValidationRule):
+{{ implicit }}    def validate(this, attribute, value, fail):
+        """Run the validation rule. Call fail('The :attribute is invalid.') when the value does not pass."""
+        pass

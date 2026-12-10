@@ -131,6 +131,17 @@ from venom.support.helpers import (
 )
 from venom.view import Fang, View, view
 
+# HTTP, routing, maintenance mode and error handling parity (one block, for easy merges)
+from venom.foundation.exceptions import Exceptions, Lottery
+from venom.foundation.health import DiagnosingHealth
+from venom.foundation.maintenance import PreventRequestsDuringMaintenance
+from venom.http.cookies import Cookie
+from venom.http.core_middleware import EncryptCookies, ValidateSignature
+from venom.http.cors import HandleCors
+from venom.http.exceptions import InvalidSignatureException
+from venom.routing.url_generator import URL
+from venom.support.helpers import report_if, report_unless
+
 # Sanctum and Passport keep their tokens through VenomORM models, so they load on first use and
 # an app on another ORM never imports them.
 _TOKEN_NAMES = {"HasApiTokens", "HasPassportTokens", "Passport", "Sanctum"}
@@ -142,6 +153,14 @@ _ORM_NAMES = {
     "MorphedByMany", "MorphMany", "MorphOne", "MorphTo", "MorphToMany", "Pivot", "Relation", "Schema", "Scope",
     "Seeder", "Sequence", "SoftDeletes", "fake",
 }
+
+# Batches, job middleware, Slack and Vonage notifications, and the console progress bar.
+from venom.console.prompts import ProgressBar
+from venom.contracts import ShouldBeEncrypted
+from venom.notifications.channels import SlackMessage, VonageMessage
+from venom.queue import QueueBusy
+from venom.queue.batching import Batch, Batchable, PendingBatch
+from venom.queue.middleware import RateLimited, Skip, SkipIfBatchCancelled, ThrottlesExceptions, WithoutOverlapping
 
 
 def __getattr__(name: str):
@@ -162,7 +181,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module 'venom' has no attribute {name!r}")
 
 
-__version__ = "0.0.10"
+__version__ = "0.0.11"
 
 __all__ = [
     "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
@@ -295,4 +314,10 @@ __all__ = [
     "value",
     "with_",
     "view",
+    # HTTP, routing, maintenance mode and error handling parity
+    "Cookie", "DiagnosingHealth", "EncryptCookies", "Exceptions", "HandleCors", "InvalidSignatureException",
+    "Lottery", "PreventRequestsDuringMaintenance", "URL", "ValidateSignature", "report_if", "report_unless",
+    # Queues, notifications and console parity
+    "Batch", "Batchable", "PendingBatch", "ProgressBar", "QueueBusy", "RateLimited", "ShouldBeEncrypted", "Skip",
+    "SkipIfBatchCancelled", "SlackMessage", "ThrottlesExceptions", "VonageMessage", "WithoutOverlapping",
 ]

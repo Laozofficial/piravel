@@ -194,6 +194,8 @@ class ScheduledEvent:
         return this.filtersPass()
 
     def filtersPass(this) -> bool:
+        if not this.evenInMaintenance and _downForMaintenance():
+            return False
         if this.environmentsList:
             from venom.support.config import config
 
@@ -718,3 +720,11 @@ def bootSchedule(app: Any) -> None:
 
 
 __all__ = ["CallbackEvent", "CommandEvent", "CronExpression", "ExecEvent", "Schedule", "ScheduleFacade", "ScheduleManager", "ScheduledEvent", "bootSchedule"]
+
+
+def _downForMaintenance() -> bool:
+    """`venom down` skips scheduled tasks, except those marked evenInMaintenanceMode()."""
+    from venom.foundation import application
+
+    current = application._current
+    return current is not None and current.isDownForMaintenance()

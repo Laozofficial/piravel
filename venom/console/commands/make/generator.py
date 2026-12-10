@@ -12,6 +12,15 @@ from venom.support.project import NotAProject, basePath
 STUBS = Path(__file__).resolve().parent.parent.parent / "stubs"
 
 
+def stubPath(stub: str) -> Path:
+    """The project's own stubs/<name> (venom stub:publish) wins over the framework's."""
+    try:
+        custom = basePath() / "stubs" / stub
+    except NotAProject:
+        return STUBS / stub
+    return custom if custom.is_file() else STUBS / stub
+
+
 class GeneratorCommand(Command):
     stub: str = ""
     type: str = "Class"
@@ -45,7 +54,7 @@ class GeneratorCommand(Command):
         return this.root().joinpath(*this.folder, *getattr(this, "subfolders", ())) / f"{className}.py"
 
     def render(this, stub: str, replacements: dict[str, str]) -> str:
-        source = (STUBS / stub).read_text(encoding="utf-8")
+        source = stubPath(stub).read_text(encoding="utf-8")
         for key, value in replacements.items():
             source = re.sub(r"\{\{\s*" + re.escape(key) + r"\s*\}\}", value, source)
         return source

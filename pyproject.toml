@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "venom-framework"
-version = "0.0.10"
+version = "0.0.11"
 description = "Laravel for people who have never written Python."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -29,13 +29,16 @@ dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.4,<0.1", "venom-au
 [project.optional-dependencies]
 # The ORM is a package of its own, so any ORM can take its place (docs/design.md, section 16).
 # `venom new` installs VenomORM, the default, with the driver for the database you pick.
-venomorm = ["venom-orm>=0.0.5,<0.1"]
-mysql = ["venom-orm[mysql]>=0.0.5,<0.1"]
-mariadb = ["venom-orm[mariadb]>=0.0.5,<0.1"]
-pgsql = ["venom-orm[pgsql]>=0.0.5,<0.1"]
-postgres = ["venom-orm[pgsql]>=0.0.5,<0.1"]
-all = ["venom-orm[all]>=0.0.5,<0.1"]
-dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "venom-orm>=0.0.5,<0.1"]
+venomorm = ["venom-orm>=0.0.6,<0.1"]
+mysql = ["venom-orm[mysql]>=0.0.6,<0.1"]
+mariadb = ["venom-orm[mariadb]>=0.0.6,<0.1"]
+pgsql = ["venom-orm[pgsql]>=0.0.6,<0.1"]
+postgres = ["venom-orm[pgsql]>=0.0.6,<0.1"]
+all = ["venom-orm[all]>=0.0.6,<0.1"]
+# Optional drivers, loaded only when configured: the SQS queue and the SFTP disk.
+sqs = ["boto3>=1.26"]
+sftp = ["paramiko>=3"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "venom-orm>=0.0.6,<0.1"]
 
 [project.entry-points."venom.commands"]
 about = "venom.console.commands.about:AboutCommand"
@@ -47,6 +50,16 @@ serve = "venom.console.commands.serve:ServeCommand"
 "make:component" = "venom.console.commands.make.simple:MakeComponentCommand"
 "view:clear" = "venom.console.commands.view:ViewClearCommand"
 "view:cache" = "venom.console.commands.view:ViewCacheCommand"
+"config:cache" = "venom.console.commands.optimize:ConfigCacheCommand"
+"config:clear" = "venom.console.commands.optimize:ConfigClearCommand"
+"route:cache" = "venom.console.commands.optimize:RouteCacheCommand"
+"route:clear" = "venom.console.commands.optimize:RouteClearCommand"
+"event:cache" = "venom.console.commands.optimize:EventCacheCommand"
+"event:clear" = "venom.console.commands.optimize:EventClearCommand"
+"optimize" = "venom.console.commands.optimize:OptimizeCommand"
+"optimize:clear" = "venom.console.commands.optimize:OptimizeClearCommand"
+"down" = "venom.console.commands.maintenance:DownCommand"
+"up" = "venom.console.commands.maintenance:UpCommand"
 "key:generate" = "venom.console.commands.auth:KeyGenerateCommand"
 "make:auth" = "venom.console.commands.auth:MakeAuthCommand"
 "install:api" = "venom.console.commands.auth:InstallApiCommand"

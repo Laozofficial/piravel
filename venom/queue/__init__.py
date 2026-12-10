@@ -16,7 +16,7 @@
     venom queue:work --queue=high,default --tries=3    # the worker
 
 A job is pickled into the payload, so it must be importable (app/Jobs/...). Connections: sync,
-database (queue:table), redis and null. Failed jobs land in failed_jobs (queue:failed-table), to
+database (queue:table), redis, sqs (pip install "venom-framework[sqs]") and null. Failed jobs land in failed_jobs (queue:failed-table), to
 list with queue:failed and push back with queue:retry. Queue.fake() and Bus.fake() carry the
 assertions tests use.
 """
@@ -24,6 +24,7 @@ assertions tests use.
 from __future__ import annotations
 
 import base64
+import ctypes
 import datetime as dt
 import json
 import pickle
@@ -34,7 +35,7 @@ import traceback
 import uuid as uuidLibrary
 from typing import Any, Callable
 
-from venom.contracts import ShouldBeUnique, ShouldBeUniqueUntilProcessing, ShouldQueue
+from venom.contracts import ShouldBeEncrypted, ShouldBeUnique, ShouldBeUniqueUntilProcessing, ShouldQueue
 
 
 def _now() -> int:
@@ -378,6 +379,13 @@ def createPayload(job: Any, queue: str | None) -> dict[str, Any]:
     if not isinstance(job, Queueable):
         job = CallQueuedClosure(job) if callable(job) else job
     retryUntil = job.retryUntil() if hasattr(job, "retryUntil") else None
+    command = serializeJob(job)
+    encrypted = isinstance(job, ShouldBeEncrypted)
+    if encrypted:
+        # The payload sits in a table or a broker, so a job holding secrets is stored encrypted
+        from venom.encryption import Crypt
+
+        command = Crypt.encryptString(command)
     return {
         "uuid": str(uuidLibrary.uuid4()),
         "displayName": job.displayName() if hasattr(job, "displayName") else _classPath(job),
@@ -388,7 +396,8 @@ def createPayload(job: Any, queue: str | None) -> dict[str, Any]:
         "backoff": getattr(job, "backoff", None),
         "timeout": getattr(job, "timeout", None),
         "retryUntil": int(retryUntil.timestamp()) if isinstance(retryUntil, dt.datetime) else retryUntil,
-        "data": {"commandName": _classPath(job), "command": serializeJob(job)},
+        "data": {"commandName": _classPath(job), "command": command},
+        "encrypted": encrypted,
         "pushedAt": _now(),
         "queue": queue,
     }
@@ -452,7 +461,13 @@ class QueuedJob:
 
     def resolve(this) -> Any:
         if this.instance is None:
-            this.instance = unserializeJob(this.payload()["data"]["command"])
+            payload = this.payload()
+            command = payload["data"]["command"]
+            if payload.get("encrypted"):
+                from venom.encryption import Crypt
+
+                command = Crypt.decryptString(command)
+            this.instance = unserializeJob(command)
             if isinstance(this.instance, InteractsWithQueue):
                 this.instance.setJob(this)
         return this.instance
@@ -499,6 +514,9 @@ class QueuedJob:
             Queue.manager.failedProvider().log(this.connection.name, this.queue, this.raw, error)
             Queue.manager.fireFailed(this, error)
             instance = this.resolve()
+            from venom.queue.batching import recordJobFailed
+
+            recordJobFailed(instance, this.uuid(), error)
             if hasattr(instance, "failed"):
                 instance.failed(error)
 
@@ -818,7 +836,11 @@ class MemoryFailedJobProvider(FailedJobProvider):
         return len(this.rows) < before
 
     def flush(this, hours: int | None = None) -> None:
-        this.rows = []
+        if hours is None:
+            this.rows = []
+            return
+        cutoff = (dt.datetime.now() - dt.timedelta(hours=hours)).isoformat(sep=" ", timespec="seconds")
+        this.rows = [row for row in this.rows if row["failed_at"] > cutoff]
 
 
 class DatabaseFailedJobProvider(FailedJobProvider):
@@ -899,6 +921,14 @@ class Worker:
             if this.paused:
                 time.sleep(options.sleep)
                 continue
+            if not options.force and isDownForMaintenance():
+                # While the app is down for maintenance the worker waits, unless started with --force
+                if options.stopWhenEmpty or this.shouldQuit:
+                    return 0
+                time.sleep(options.sleep)
+                if (options.maxTime and time.time() - startedAt >= options.maxTime) or restartSignature != this._restartSignature():
+                    return 0
+                continue
             job = this.getNextJob(this.manager.connection(connectionName), queues)
             if job is not None:
                 this.runJob(job, options, output=output)
@@ -919,6 +949,8 @@ class Worker:
                 return 0
 
     def runNextJob(this, connectionName: str | None, queues: str | None, options: WorkerOptions, output: Callable[[str], None] | None = None) -> bool:
+        if not options.force and isDownForMaintenance():
+            return False
         job = this.getNextJob(this.manager.connection(connectionName), queues)
         if job is None:
             return False
@@ -968,7 +1000,8 @@ class Worker:
             if isinstance(instance, ShouldBeUniqueUntilProcessing):
                 this._releaseUniqueLock(instance)
             try:
-                this._runThroughMiddleware(instance, job, options)
+                timeout = this._timeoutFor(job, options)
+                _runWithTimeout(lambda: this._runThroughMiddleware(instance, job, options), timeout, job.resolveName())
             finally:
                 if isinstance(instance, ShouldBeUnique) and not isinstance(instance, ShouldBeUniqueUntilProcessing):
                     this._releaseUniqueLock(instance)
@@ -976,10 +1009,21 @@ class Worker:
                 job.delete()
             this.manager.fireProcessed(job)
             if not job.hasFailed() and not job.isReleased():
+                from venom.queue.batching import recordJobSucceeded
+
+                this._forgetExceptionCount(job)
+                recordJobSucceeded(instance, job.uuid())
                 this._dispatchNextJobInChain(instance)
         except BaseException as error:  # noqa: BLE001
             this.handleJobException(job, options, error)
             raise
+
+    def _timeoutFor(this, job: QueuedJob, options: WorkerOptions) -> int:
+        """The job's own timeout, else the worker's. The sync connection runs inside a request, so it has none."""
+        if isinstance(job.connection, SyncQueue):
+            return 0
+        own = job.timeout()
+        return int(own if own is not None else (options.timeout or 0))
 
     def _runThroughMiddleware(this, instance: Any, job: QueuedJob, options: WorkerOptions) -> None:
         middleware = list(instance.middleware()) if hasattr(instance, "middleware") else []
@@ -1029,12 +1073,46 @@ class Worker:
 
     def handleJobException(this, job: QueuedJob, options: WorkerOptions, error: BaseException) -> None:
         try:
+            if not job.hasFailed() and isinstance(error, TimeoutExceededException) and job.payload().get("failOnTimeout"):
+                this._failJob(job, error)
+            if not job.hasFailed():
+                this._markJobAsFailedIfWillExceedMaxExceptions(job, error)
             if not job.hasFailed():
                 this._markJobAsFailedIfWillExceedMaxAttempts(job, options, error)
             this.manager.fireExceptionOccurred(job, error)
         finally:
             if not job.isDeleted() and not job.isReleased() and not job.hasFailed():
                 job.release(this._calculateBackoff(job, options))
+
+    def _markJobAsFailedIfWillExceedMaxExceptions(this, job: QueuedJob, error: BaseException) -> None:
+        """maxExceptions counts the attempts that raised, so a job may be released many times (tries)
+        but fail after a few real errors. The count lives in the cache, keyed by the job's uuid."""
+        maxExceptions = job.maxExceptions()
+        uuid = job.uuid()
+        if not maxExceptions or not uuid:
+            return
+        try:
+            from venom.cache import Cache
+
+            key = f"job-exceptions:{uuid}"
+            if not Cache.get(key):
+                Cache.put(key, 0, 86400)
+            count = int(Cache.increment(key))
+        except Exception:  # noqa: BLE001  (no cache, no count: tries still applies)
+            return
+        if count >= int(maxExceptions):
+            this._forgetExceptionCount(job)
+            this._failJob(job, error)
+
+    def _forgetExceptionCount(this, job: QueuedJob) -> None:
+        if not job.maxExceptions() or not job.uuid():
+            return
+        try:
+            from venom.cache import Cache
+
+            Cache.forget(f"job-exceptions:{job.uuid()}")
+        except Exception:  # noqa: BLE001
+            pass
 
     def _markJobAsFailedIfWillExceedMaxAttempts(this, job: QueuedJob, options: WorkerOptions, error: BaseException) -> None:
         maxTries = job.maxTries() if job.maxTries() is not None else options.maxTries
@@ -1063,6 +1141,58 @@ class Worker:
             parts = [part for part in backoff.split(",") if part.strip()]
             return int(parts[min(job.attempts() - 1, len(parts) - 1)]) if parts else 0
         return int(backoff or 0)
+
+
+def isDownForMaintenance() -> bool:
+    """Is the app in maintenance mode (venom down)? The file storage/framework/down says so."""
+    try:
+        from venom.foundation.application import Application
+
+        application = Application.current()
+    except Exception:  # noqa: BLE001  (no application yet: nothing is down)
+        return False
+    check = getattr(application, "isDownForMaintenance", None)
+    if callable(check):
+        return bool(check())
+    return application.storagePath("framework", "down").exists()
+
+
+def _runWithTimeout(callback: Callable[[], Any], seconds: int, name: str) -> Any:
+    """Run the job, and if it is still running after `seconds`, raise TimeoutExceededException inside
+    it. Python cannot kill a thread, so the exception is delivered to the job's own thread, the way a
+    signal would interrupt it. Code blocked inside a C call notices when that call returns."""
+    if not seconds or seconds <= 0:
+        return callback()
+    target = threading.get_ident()
+    state = {"running": True}
+    guard = threading.Lock()
+
+    def expire() -> None:
+        with guard:
+            if not state["running"]:
+                return
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(target), ctypes.py_object(TimeoutExceededException))
+
+    timer = threading.Timer(seconds, expire)
+    timer.daemon = True
+    timer.start()
+    try:
+        return callback()
+    except TimeoutExceededException:
+        raise TimeoutExceededException(f"{name} has timed out.") from None
+    finally:
+        with guard:
+            state["running"] = False
+        timer.cancel()
+
+
+class QueueBusy:
+    """Fired by queue:monitor when a queue holds more jobs than --max."""
+
+    def __init__(this, connection: str, queue: str, size: int) -> None:
+        this.connection = connection
+        this.queue = queue
+        this.size = size
 
 
 def uniqueLockKey(job: Any) -> str:
@@ -1144,6 +1274,16 @@ class BusDispatcher:
         first, *rest = jobs
         return PendingChain(first, rest)
 
+    def batch(this, jobs: list[Any]) -> Any:
+        from venom.queue.batching import PendingBatch
+
+        return PendingBatch(jobs if isinstance(jobs, list) else [jobs])
+
+    def findBatch(this, batchId: str) -> Any:
+        from venom.queue.batching import batchRepository
+
+        return batchRepository().find(batchId)
+
     def hasCommandHandler(this, job: Any) -> bool:
         return hasattr(job, "handle")
 
@@ -1155,6 +1295,7 @@ class BusFake:
         this.dispatchedJobs: list[Any] = []
         this.syncJobs: list[Any] = []
         this.afterResponseJobs: list[Any] = []
+        this.batches: list[Any] = []
 
     def shouldFake(this, job: Any) -> bool:
         return not this.only or any(_matches(job, wanted) for wanted in this.only)
@@ -1212,6 +1353,24 @@ class BusFake:
     def assertNotDispatchedAfterResponse(this, job: Any, callback: Callable[[Any], bool] | None = None) -> None:
         assert not this.dispatchedAfterResponse(job, callback), f"The unexpected [{_wantedName(job)}] job was dispatched after sending the response."
 
+    def recordBatch(this, pending: Any) -> Any:
+        """Bus.fake() keeps a dispatched batch instead of running it, for assertBatched."""
+        from venom.queue.batching import MemoryBatchRepository
+
+        this.batches.append(pending)
+        return MemoryBatchRepository().store(pending.batchName, len(pending.jobs), dict(pending.options))
+
+    def assertBatched(this, callback: Callable[[Any], bool] | None = None) -> None:
+        """A batch was dispatched; the callback receives the PendingBatch (its jobs, name, options)."""
+        found = [pending for pending in this.batches if callback is None or callback(pending)]
+        assert found, "The expected batch was not dispatched."
+
+    def assertBatchCount(this, count: int) -> None:
+        assert len(this.batches) == count, f"{len(this.batches)} batches were dispatched instead of {count}."
+
+    def assertNothingBatched(this) -> None:
+        assert not this.batches, f"{len(this.batches)} batches were dispatched unexpectedly."
+
     def assertChained(this, expected: list[Any]) -> None:
         head, *rest = expected
         for item in this.dispatched(head):
@@ -1250,6 +1409,14 @@ class BusFacade:
     @classmethod
     def chain(cls, jobs: list[Any]) -> PendingChain:
         return cls.dispatcher.chain(jobs)
+
+    @classmethod
+    def batch(cls, jobs: list[Any]) -> Any:
+        return cls.dispatcher.batch(jobs)
+
+    @classmethod
+    def findBatch(cls, batchId: str) -> Any:
+        return cls.dispatcher.findBatch(batchId)
 
     @classmethod
     def fake(cls, only: list[Any] | None = None) -> BusFake:
@@ -1393,6 +1560,10 @@ class QueueManager:
             connection = DatabaseQueue(settings, name, this.connectionResolver)
         elif driver == "redis":
             connection = RedisQueue(settings, name)
+        elif driver == "sqs":
+            from venom.queue.sqs import SqsQueue
+
+            connection = SqsQueue(settings, name)
         else:
             raise ValueError(f"Unsupported queue driver [{driver}].")
         connection.setConnectionName(name)
@@ -1812,5 +1983,5 @@ def bootQueue(app: Any) -> QueueManager:
 __all__ = ["Bus", "BusDispatcher", "BusFake", "CallQueuedClosure", "CallQueuedListener", "DatabaseFailedJobProvider", "DatabaseQueue",
            "FailedJobProvider", "InteractsWithQueue", "Job", "MaxAttemptsExceededException", "MemoryFailedJobProvider", "NullQueue",
            "PendingChain", "PendingDispatch", "Queue", "QueueConnection", "QueueFake", "QueueManager", "Queueable", "QueuedJob",
-           "RedisQueue", "SendQueuedMailable", "SyncQueue", "Worker", "WorkerOptions", "bootQueue", "createPayload", "defaultConfig",
-           "dispatch", "dispatchSync", "queueListener", "serializeJob", "uniqueLockKey", "unserializeJob"]
+           "QueueBusy", "RedisQueue", "SendQueuedMailable", "SyncQueue", "Worker", "WorkerOptions", "bootQueue", "createPayload", "defaultConfig",
+           "dispatch", "dispatchSync", "isDownForMaintenance", "queueListener", "serializeJob", "uniqueLockKey", "unserializeJob"]

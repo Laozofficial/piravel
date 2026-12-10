@@ -56,8 +56,78 @@ class Application:
         this.middleware = MiddlewareRegistry()
         this.sessions: Any = None
         this._pipelines: dict[int, Pipeline] = {}
+        from venom.foundation.exceptions import Exceptions
+
+        this.exceptions = Exceptions()
+        # withRouting(): which files hold the routes, and where the health check answers
+        this.routing: dict[str, Any] = {"web": "routes/web.py", "api": "routes/api.py", "commands": "routes/console.py",
+                                        "channels": "routes/channels.py", "health": "/up", "apiPrefix": "api",
+                                        "then": None}
+        this._usingCachedRoutes = False
         this._registerDefaultMiddleware()
         _current = this
+
+    # Laravel 11's bootstrap/app.py ------------------------------------------------------------------
+
+    @classmethod
+    def configure(cls, basePath: str | os.PathLike) -> "Application":
+        """Application.configure(basePath).withRouting(...).withMiddleware(...).withExceptions(...).create()"""
+        return cls(basePath)
+
+    def create(this) -> "Application":
+        return this
+
+    def withRouting(this, web: str | None = None, api: str | None = None, commands: str | None = None,
+                    channels: str | None = None, health: str | None = "/up", apiPrefix: str = "api",
+                    then: Any = None) -> "Application":
+        """Route files and the health route: withRouting(web='routes/web.py', health='/up').
+        health=None turns the health route off; `then` is called after the routes are loaded."""
+        for key, value in (("web", web), ("api", api), ("commands", commands), ("channels", channels)):
+            if value is not None:
+                this.routing[key] = value
+        this.routing["health"] = health
+        this.routing["apiPrefix"] = apiPrefix
+        this.routing["then"] = then
+        return this
+
+    def withMiddleware(this, callback: Any) -> "Application":
+        """withMiddleware(lambda middleware: middleware.alias('subscribed', EnsureSubscribed))"""
+        callback(this.middleware)
+        return this
+
+    def withExceptions(this, callback: Any) -> "Application":
+        """withExceptions(lambda exceptions: exceptions.dontReport([PaymentDeclined]))"""
+        callback(this.exceptions)
+        return this
+
+    # Maintenance mode and caches ---------------------------------------------------------------------
+
+    def maintenanceMode(this) -> Any:
+        from venom.foundation.maintenance import MaintenanceMode
+
+        return MaintenanceMode(this.storagePath())
+
+    def isDownForMaintenance(this) -> bool:
+        """True after `venom down` until `venom up`. The scheduler and queue worker check it."""
+        return this.maintenanceMode().active()
+
+    def getCachedConfigPath(this) -> Path:
+        return this.path("bootstrap", "cache", "config.json")
+
+    def getCachedRoutesPath(this) -> Path:
+        return this.path("bootstrap", "cache", "routes.json")
+
+    def getCachedEventsPath(this) -> Path:
+        return this.path("bootstrap", "cache", "events.json")
+
+    def configurationIsCached(this) -> bool:
+        return this.getCachedConfigPath().is_file()
+
+    def routesAreCached(this) -> bool:
+        return this.getCachedRoutesPath().is_file()
+
+    def eventsAreCached(this) -> bool:
+        return this.getCachedEventsPath().is_file()
 
     @classmethod
     def current(cls) -> "Application":
@@ -113,8 +183,11 @@ class Application:
             return this
         _current = this
         loadEnv(this.path(".env"))
-        loadDefaults()
-        loadFromFolder(this.configPath())
+        from venom.support.config import loadFromCache
+
+        if not loadFromCache(this.getCachedConfigPath()):
+            loadDefaults()
+            loadFromFolder(this.configPath())
         if str(this.basePath) not in sys.path:
             sys.path.insert(0, str(this.basePath))
         this._forgetOtherProjects()
@@ -130,6 +203,7 @@ class Application:
         this._configureQueue()
         this._configureNotifications()
         this._configureTranslation()
+        this.middleware.configure(config("middleware"))
         Route.router.reset()
         Database.reset()
         configureRawDatabase(config("database"), this.basePath)
@@ -145,16 +219,28 @@ class Application:
         return this
 
     def _registerDefaultMiddleware(this) -> None:
+        from venom.auth import middleware as authMiddleware
         from venom.auth.middleware import ALIASES
-        from venom.http.core_middleware import StartSession, VerifyCsrfToken
+        from venom.foundation.maintenance import PreventRequestsDuringMaintenance
+        from venom.http.core_middleware import EncryptCookies, StartSession, ValidateSignature, VerifyCsrfToken
+        from venom.http.cors import HandleCors
 
-        this.middleware.group("web", [StartSession, VerifyCsrfToken])
+        this.middleware.group("web", [EncryptCookies, StartSession, VerifyCsrfToken])
         this.middleware.group("api", [])
         from venom.cache.limiter import ThrottleRequests
 
         this.middleware.alias(ALIASES)
         this.middleware.alias("csrf", VerifyCsrfToken)
         this.middleware.alias("throttle", ThrottleRequests)
+        this.middleware.alias("signed", ValidateSignature)
+        this.middleware.alias("encrypt.cookies", EncryptCookies)
+        # Before routing, in this order: CORS answers preflights, then maintenance mode
+        this.middleware.httpMiddleware = [HandleCors, PreventRequestsDuringMaintenance]
+        # Laravel's order for the middleware it knows, wherever a route lists them
+        this.middleware.priority([
+            EncryptCookies, StartSession, VerifyCsrfToken, authMiddleware.Authenticate,
+            authMiddleware.AuthenticateWithBasicAuth, ThrottleRequests, authMiddleware.Authorize,
+        ])
 
     def _configureTranslation(this) -> None:
         from venom.translation import bootTranslation
@@ -251,21 +337,40 @@ class Application:
         return providers
 
     def _loadRoutes(this) -> None:
-        web = this.routesPath("web.py")
-        api = this.routesPath("api.py")
-        if web.is_file():
-            with Route.middleware("web").group():
-                runpy.run_path(str(web), run_name="routes.web")
-        if api.is_file():
-            with Route.prefix("api").middleware("api").group():
-                runpy.run_path(str(api), run_name="routes.api")
+        if this.routesAreCached():
+            from venom.foundation.caching import readJson, restoreRoutes
+
+            restoreRoutes(readJson(this.getCachedRoutesPath()))
+            this._usingCachedRoutes = True
+        else:
+            this._usingCachedRoutes = False
+            web = this.path(this.routing["web"]) if this.routing.get("web") else None
+            api = this.path(this.routing["api"]) if this.routing.get("api") else None
+            if web is not None and web.is_file():
+                with Route.middleware("web").group():
+                    runpy.run_path(str(web), run_name="routes.web")
+            if api is not None and api.is_file():
+                with Route.prefix(this.routing.get("apiPrefix") or "").middleware("api").group():
+                    runpy.run_path(str(api), run_name="routes.api")
+        this._loadHealthRoute()
         this._loadChannelRoutes()
         this._loadConsoleRoutes()
+        if callable(this.routing.get("then")):
+            this.routing["then"](this)
+
+    def _loadHealthRoute(this) -> None:
+        """GET /up (withRouting(health=...)) answers 200 while the app is healthy."""
+        health = this.routing.get("health")
+        if not health:
+            return
+        from venom.foundation.health import HealthCheck
+
+        Route.get(health, HealthCheck()).isInternal = True
 
     def _loadChannelRoutes(this) -> None:
         """routes/channels.py: who may listen on each broadcast channel, and POST /broadcasting/auth."""
-        channels = this.routesPath("channels.py")
-        if not channels.is_file():
+        channels = this.path(this.routing["channels"]) if this.routing.get("channels") else None
+        if channels is None or not channels.is_file():
             return
         from venom.broadcasting import manager as broadcaster
 
@@ -276,7 +381,8 @@ class Application:
             return broadcaster.auth(request)
 
         with Route.middleware("web").group():
-            Route.match(["GET", "POST"], "/broadcasting/auth", authorizeChannel).name("broadcasting.auth")
+            route = Route.match(["GET", "POST"], "/broadcasting/auth", authorizeChannel).name("broadcasting.auth")
+            route.isInternal = True
 
     def _loadConsoleRoutes(this) -> None:
         """routes/console.py: Artisan closure commands and the Schedule."""
@@ -285,8 +391,8 @@ class Application:
 
         Artisan.reset()
         bootSchedule(this)
-        console = this.routesPath("console.py")
-        if console.is_file():
+        console = this.path(this.routing["commands"]) if this.routing.get("commands") else None
+        if console is not None and console.is_file():
             runpy.run_path(str(console), run_name="routes.console")
 
     # Serving -----------------------------------------------------------------------------------------
@@ -297,8 +403,9 @@ class Application:
 
         # A route with optional parameters ({name?}) answers each of its shorter paths too.
         routes = [
-            StarletteRoute(path, this._endpoint(route), methods=route.methods,
-                           name=route.routeName if index == 0 else None)
+            VenomRoute(path, this._endpoint(route), methods=route.methods,
+                       name=route.routeName if index == 0 else None,
+                       constraints=Route.router.constraintsFor(route), domain=route.domainPattern)
             for route in Route.router.routes
             for index, path in enumerate(expandUri(route.uri))
         ]
@@ -310,16 +417,28 @@ class Application:
                 routes.append(Mount(urlPath, StaticFiles(directory=disk.path(), check_dir=False), name=f"disk.{disk.name}"))
         # Files in public/ are served as they are, the way a web server would in front of Laravel.
         if this.publicPath().is_dir():
-            routes.append(Mount("/", StaticFiles(directory=str(this.publicPath()), check_dir=False), name="public"))
+            routes.append(PublicFiles(this.publicPath()))
         if Route.router.fallbackAction is not None:
             fallback = RouteDefinition(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], "/{path:path}",
                                        Route.router.fallbackAction, middlewares=["web"])
             routes.append(StarletteRoute(fallback.uri, this._endpoint(fallback), methods=fallback.methods))
         # Starlette's own debug page is off: Venom renders its teaching page from _serverError instead.
         # Forms post _method=PUT/PATCH/DELETE; MethodSpoofing routes them by that method, before routing.
-        return Starlette(debug=False, routes=routes, middleware=[Middleware(MethodSpoofing)],
+        middleware = [Middleware(item, **this._httpMiddlewareOptions(item)) for item in this.middleware.httpMiddleware]
+        middleware.append(Middleware(MethodSpoofing))
+        return Starlette(debug=False, routes=routes, middleware=middleware,
                          exception_handlers={404: this._notFound, 405: this._notFound,
                                              Exception: this._serverError})
+
+    def _httpMiddlewareOptions(this, item: Any) -> dict[str, Any]:
+        from venom.foundation.maintenance import PreventRequestsDuringMaintenance
+
+        options = dict(this.middleware.httpMiddlewareOptions.get(item, {}))
+        if isinstance(item, type) and issubclass(item, PreventRequestsDuringMaintenance):
+            options["application"] = this
+            if "exclude" in options:
+                options["exclude"] = list(item.exclude) + list(options["exclude"])
+        return options
 
     def wsgi(this):
         """The same app for WSGI servers: Apache mod_wsgi, Passenger (cPanel's "Setup Python App"),
@@ -336,24 +455,29 @@ class Application:
                 incoming.scope["venom.api"] = True
             request = Request(incoming.scope, body, incoming.path_params)
             cookies = CookieJar(request, this._cookieDefaults())
+            terminable: list[Any] = []
             with Context(request) as requestContext:
                 requestContext.set("route", route)
                 requestContext.set("cookies", cookies)
                 this._bindAuth(request, cookies, requestContext)
                 try:
                     # The worker thread must see this request's Context, so it runs inside a copy of ours.
-                    result = await run_in_threadpool(contextvars.copy_context().run, this._handle, route, request)
+                    result = await run_in_threadpool(contextvars.copy_context().run, this._handle, route, request,
+                                                     terminable)
                     response = _toResponse(result)
                 except Exception as error:
-                    if NotFound.matches(error):
+                    rendered = this._renderException(request, error)
+                    if rendered is not None:
+                        this._reportException(error, incoming)
+                        response = rendered
+                    elif NotFound.matches(error):
                         response = await this._notFound(incoming, error)
                     else:
-                        rendered = this._renderException(request, error)
-                        if rendered is None:
-                            this._reportException(error, incoming)
-                            raise
-                        response = rendered
+                        this._reportException(error, incoming)
+                        raise
                 cookies.applyTo(response)
+            if terminable:
+                _scheduleTerminate(response, terminable, request)
             return response
 
         return endpoint
@@ -369,9 +493,9 @@ class Application:
 
         requestContext.set("auth", RequestAuth(manager, request, None, cookies))
 
-    def _handle(this, route: RouteDefinition, request: Request) -> Any:
+    def _handle(this, route: RouteDefinition, request: Request, terminable: list[Any] | None = None) -> Any:
         """Inside the thread pool: middleware, then the action."""
-        return this._pipeline(route).run(request)
+        return this._pipeline(route).run(request, terminable)
 
     def _pipeline(this, route: RouteDefinition) -> Pipeline:
         key = id(route)
@@ -393,37 +517,51 @@ class Application:
         try:
             return _toResponse(this._invoke(route, request))
         except Exception as error:
-            if NotFound.matches(error):
-                raise
             rendered = this._renderException(request, error)
             if rendered is None:
                 raise
+            this._reportException(error)
             return rendered
 
     def _invoke(this, route: RouteDefinition, request: Request) -> Any:
         from venom.foundation.context import context
 
         handler, _controller = _resolveAction(route.action)
-        kwargs = _injectArguments(handler, request, context())
+        requestContext = context()
+        try:
+            _substituteBindings(route, request, handler, requestContext)
+        except Exception as error:
+            if not NotFound.matches(error):
+                raise
+            missing = route.missingCallback or _explicitMissing(route, error)
+            if missing is None:
+                raise
+            from venom.foundation.exceptions import _call
+
+            return _call(missing, request, error)
+        kwargs = _injectArguments(handler, request, requestContext)
         return handler(**kwargs)
 
     def _reportException(this, error: Exception, incoming: StarletteRequest | None = None) -> None:
-        """Every unhandled exception reaches the log, as Laravel's handler reports them."""
-        from venom.log import Log
-
+        """Every exception goes to the handler, as Laravel's does; dontReport, callbacks and levels apply."""
+        extra: dict[str, Any] = {}
+        if incoming is not None:
+            extra["url"] = str(incoming.url)
+            extra["method"] = incoming.method
         try:
-            context: dict[str, Any] = {"exception": error}
-            if incoming is not None:
-                context["url"] = str(incoming.url)
-                context["method"] = incoming.method
-            Log.error(f"{type(error).__name__}: {error}", context)
-        except Exception:  # noqa: BLE001  (a broken log channel must not hide the real error)
+            this.exceptions.reportException(error, extra)
+        except Exception:  # noqa: BLE001  (a failing report callback must not hide the real error)
             pass
 
     def _renderException(this, request: Request, error: Exception) -> Response | None:
+        """The exception's own render(), then withExceptions render callbacks, then the framework's."""
         from venom.auth.errors import renderException
 
-        return renderException(request, error)
+        custom = this.exceptions.renderUsingCallbacks(request, error)
+        response = _toResponse(custom) if custom is not None else renderException(request, error)
+        if response is None:
+            return None
+        return this.exceptions.applyRespond(response, error, request)
 
     async def _notFound(this, incoming: StarletteRequest, error: Exception) -> Response:
         status = getattr(error, "status_code", 404)
@@ -431,10 +569,16 @@ class Application:
         if NotFound.matches(error) and config("app.debug"):
             message = str(error)
         if _wantsJson(incoming):
-            return JSONResponse({"message": message}, status_code=status)
-        return HTMLResponse(f"<h1>{status} {message}</h1>", status_code=status)
+            response: Response = JSONResponse({"message": message}, status_code=status)
+        else:
+            response = HTMLResponse(f"<h1>{status} {message}</h1>", status_code=status)
+        return this.exceptions.applyRespond(response, error, incoming)
 
     async def _serverError(this, incoming: StarletteRequest, error: Exception) -> Response:
+        """The 500 page, passed through the withExceptions respond() callbacks."""
+        return this.exceptions.applyRespond(this._serverErrorPage(incoming, error), error, incoming)
+
+    def _serverErrorPage(this, incoming: StarletteRequest, error: Exception) -> Response:
         """With APP_DEBUG on, the page that explains the error and how to fix it; otherwise a plain 500."""
         wantsJson = _wantsJson(incoming)
         if config("app.debug"):
@@ -557,6 +701,9 @@ def _injectArguments(handler: Any, request: Request, context: Context) -> dict[s
             kwargs[name] = request
         elif annotation is Context or annotation is ctx.Context or name in ("context", "c"):
             kwargs[name] = context
+        elif name in (context.get("boundModels") or {}):
+            # Bound by _substituteBindings: an annotated model, Route.model or Route.bind
+            kwargs[name] = context.get("boundModels")[name]
         elif name in request.routeParams and isinstance(annotation, type) and callable(
                 getattr(annotation, "resolveRouteBinding", None)):
             # Route model binding: `def show(this, post: Post)` for /posts/{post} loads the Post or 404s.
@@ -620,3 +767,199 @@ def _toResponse(result: Any) -> Response:
         response.status_code = int(status)
         return response
     return HTMLResponse(str(result))
+
+
+class VenomRoute(StarletteRoute):
+    """A Starlette route that also checks the route's domain and its where() constraints, so a
+    request that fails them falls through to the next route, as Laravel's router does."""
+
+    def __init__(this, path: str, endpoint: Any, *, methods: list[str] | None = None, name: str | None = None,
+                 constraints: dict[str, str] | None = None, domain: str | None = None) -> None:
+        import re
+
+        from venom.routing.route import domainRegex
+
+        super().__init__(path, endpoint, methods=methods, name=name)
+        this.constraints = {parameter: re.compile(pattern) for parameter, pattern in (constraints or {}).items()}
+        this.domainMatcher = domainRegex(domain) if domain else None
+
+    def matches(this, scope: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+        from starlette.routing import Match
+
+        match, childScope = super().matches(scope)
+        if match is Match.NONE:
+            return match, childScope
+        parameters = dict(childScope.get("path_params", {}))
+        if this.domainMatcher is not None:
+            headers = {name.decode("latin-1").lower(): value.decode("latin-1") for name, value in scope.get("headers", [])}
+            host = headers.get("host", "").split(":", 1)[0]
+            found = this.domainMatcher.fullmatch(host)
+            if found is None:
+                return Match.NONE, {}
+            parameters.update(found.groupdict())
+            childScope = {**childScope, "path_params": parameters}
+        for parameter, pattern in this.constraints.items():
+            if parameter in parameters and not pattern.fullmatch(str(parameters[parameter])):
+                return Match.NONE, {}
+        return match, childScope
+
+
+def _handlerAnnotations(handler: Any) -> dict[str, Any]:
+    """The action's parameter annotations, resolving string ones (from __future__ import annotations)."""
+    try:
+        signature = inspect.signature(handler, eval_str=True)
+    except Exception:  # noqa: BLE001
+        try:
+            signature = inspect.signature(handler)
+        except (TypeError, ValueError):
+            return {}
+    return {name: parameter.annotation for name, parameter in signature.parameters.items()}
+
+
+def _substituteBindings(route: RouteDefinition, request: Request, handler: Any, requestContext: Context) -> None:
+    """Laravel's SubstituteBindings: explicit bindings (Route.bind, Route.model) and implicit ones
+    (a parameter type-hinted with a model), scoped to the parent model when the route asks."""
+    from venom.foundation.exceptions import _call
+
+    router = Route.router
+    annotations = _handlerAnnotations(handler)
+    fields = route.bindingFields
+    bound: dict[str, Any] = dict(requestContext.get("boundModels") or {})
+    parent: Any = None
+    for name in route.parameterNames():
+        if name not in request.routeParams:
+            continue
+        value = request.routeParams[name]
+        bindingField = fields.get(name)
+        if name in router.binders:
+            resolved = _call(router.binders[name], value, route)
+            if resolved is None:
+                _raiseMissing(name, name, value)
+        else:
+            modelClass = router.models[name][0] if name in router.models else None
+            annotation = annotations.get(name)
+            if modelClass is None and isinstance(annotation, type) and callable(getattr(annotation, "resolveRouteBinding", None)):
+                modelClass = annotation
+            if modelClass is None:
+                continue
+            scoped = parent is not None and (route.scopeBindingsFlag is True
+                                             or (route.scopeBindingsFlag is None and bindingField is not None))
+            resolved = _resolveBinding(modelClass, name, value, bindingField, parent if scoped else None,
+                                       route.withTrashedFlag)
+        bound[name] = resolved
+        parent = resolved
+    requestContext.set("boundModels", bound)
+
+
+def _resolveBinding(modelClass: type, name: str, value: Any, bindingField: str | None, parent: Any,
+                    withTrashed: bool) -> Any:
+    if parent is not None:
+        found = _resolveChild(parent, modelClass, name, value, bindingField, withTrashed)
+    elif withTrashed:
+        found = _resolveWithTrashed(modelClass, value, bindingField)
+    else:
+        found = modelClass.resolveRouteBinding(value, bindingField) if bindingField else modelClass.resolveRouteBinding(value)
+    if found is None:
+        _raiseMissing(modelClass.__name__, name, value)
+    return found
+
+
+def _resolveChild(parent: Any, modelClass: type, name: str, value: Any, bindingField: str | None, withTrashed: bool) -> Any:
+    """The child through the parent's relation, as Laravel's resolveChildRouteBinding does:
+    /users/{user}/posts/{post:slug} looks the slug up in user.posts()."""
+    childResolver = getattr(parent, "resolveChildRouteBinding", None)
+    if callable(childResolver):
+        return childResolver(name, value, bindingField)
+    from venom.support.inflection import plural
+
+    relationName = plural(name)
+    relation = getattr(parent, relationName, None)
+    if not callable(relation):
+        raise AttributeError(f"Scoped binding needs {type(parent).__name__}.{relationName}() to find the {name}. "
+                             f"Add the relation, or call withoutScopedBindings() on the route.")
+    query = relation()
+    if withTrashed and callable(getattr(query, "withTrashed", None)):
+        query = query.withTrashed()
+    column = bindingField or _routeKeyName(modelClass)
+    return query.where(column, value).first()
+
+
+def _resolveWithTrashed(modelClass: type, value: Any, bindingField: str | None) -> Any:
+    softResolver = getattr(modelClass, "resolveSoftDeletableRouteBinding", None)
+    if callable(softResolver):
+        return softResolver(value, bindingField)
+    queryMaker = getattr(modelClass, "query", None)
+    query = queryMaker() if callable(queryMaker) else None
+    if query is not None and callable(getattr(query, "withTrashed", None)):
+        column = bindingField or _routeKeyName(modelClass)
+        qualify = getattr(modelClass, "qualifyColumn", None)
+        return query.withTrashed().where(qualify(column) if callable(qualify) else column, "=", value).first()
+    return modelClass.resolveRouteBinding(value, bindingField) if bindingField else modelClass.resolveRouteBinding(value)
+
+
+def _routeKeyName(modelClass: type) -> str:
+    getter = getattr(modelClass, "getRouteKeyName", None)
+    return getter() if callable(getter) else "id"
+
+
+def _raiseMissing(modelName: str, parameterName: str, value: Any) -> None:
+    error = RecordNotFoundException(modelName, value)
+    error.parameterName = parameterName  # type: ignore[attr-defined]
+    raise error
+
+
+def _explicitMissing(route: RouteDefinition, error: Exception) -> Any:
+    """The callback given to Route.model(name, Model, missing) for the parameter that was not found."""
+    name = getattr(error, "parameterName", None)
+    entry = Route.router.models.get(name) if name else None
+    if entry is None or entry[1] is None:
+        return None
+    callback = entry[1]
+    return lambda request, _error: callback(request)
+
+
+def _scheduleTerminate(response: Response, instances: list[Any], request: Request) -> None:
+    """terminate(request, response) on each middleware that has it, after the response is sent."""
+    from starlette.background import BackgroundTasks
+
+    def terminateAll() -> None:
+        for instance in instances:
+            try:
+                instance.terminate(request, response)
+            except Exception as error:  # noqa: BLE001  (the response is gone; report and carry on)
+                from venom.support.helpers import report
+
+                report(error)
+
+    tasks = BackgroundTasks()
+    if response.background is not None:
+        tasks.add_task(response.background)
+    tasks.add_task(terminateAll)
+    response.background = tasks
+
+
+class PublicFiles(Mount):
+    """public/ served at /, but only for files that exist, so Route.fallback still sees the rest."""
+
+    def __init__(this, directory: Path) -> None:
+        super().__init__("/", StaticFiles(directory=str(directory), check_dir=False), name="public")
+        this.directory = Path(directory).resolve()
+
+    def matches(this, scope: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+        from starlette.routing import Match
+
+        match, childScope = super().matches(scope)
+        if match is Match.NONE:
+            return match, childScope
+        path = str(scope.get("path", ""))
+        rootPath = str(scope.get("root_path", ""))
+        if rootPath and path.startswith(rootPath):
+            path = path[len(rootPath):]
+        remaining = path.lstrip("/")
+        try:
+            target = (this.directory / remaining).resolve()
+        except (OSError, ValueError):
+            return Match.NONE, {}
+        if remaining and this.directory in target.parents and target.is_file():
+            return match, childScope
+        return Match.NONE, {}

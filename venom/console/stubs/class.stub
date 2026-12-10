@@ -1,0 +1,4 @@
+class {{ class }}:
+    def __init__(this):
+        """Create a new class instance."""
+        pass
