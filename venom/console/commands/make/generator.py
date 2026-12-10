@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from venom.console import Command
+from venom.support.inflection import plural, snake, studly  # noqa: F401  (the make: commands import them from here)
 from venom.support.project import NotAProject, basePath
 
 STUBS = Path(__file__).resolve().parent.parent.parent / "stubs"
@@ -82,19 +83,3 @@ class GeneratorCommand(Command):
                 existing = existing.rstrip("\n") + "\n\n"
             init.write_text(existing + line, encoding="utf-8")
 
-
-def snake(name: str) -> str:
-    spaced = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", spaced).lower()
-
-
-def studly(name: str) -> str:
-    return "".join(part[:1].upper() + part[1:] for part in re.split(r"[_\-\s]+", name) if part)
-
-
-def plural(word: str) -> str:
-    if re.search(r"[^aeiou]y$", word):
-        return word[:-1] + "ies"
-    if re.search(r"(s|x|z|ch|sh)$", word):
-        return word + "es"
-    return word + "s"

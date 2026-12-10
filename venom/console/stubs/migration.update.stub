@@ -1,4 +1,4 @@
-from venomorm import Migration, Schema, Blueprint
+from venomorm import Migration, Schema
 
 
 class {{ class }}(Migration):
