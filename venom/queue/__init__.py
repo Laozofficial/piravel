@@ -1428,10 +1428,16 @@ class BusFacade:
         cls.dispatcher._fake = None
 
     @classmethod
-    def __getattr__(cls, name: str) -> Any:
-        if cls.dispatcher._fake is not None and hasattr(cls.dispatcher._fake, name):
-            return getattr(cls.dispatcher._fake, name)
-        raise AttributeError(name)
+    def assertBatched(cls, callback: Callable[[Any], bool] | None = None) -> None:
+        cls._fakeOrFail().assertBatched(callback)
+
+    @classmethod
+    def assertBatchCount(cls, count: int) -> None:
+        cls._fakeOrFail().assertBatchCount(count)
+
+    @classmethod
+    def assertNothingBatched(cls) -> None:
+        cls._fakeOrFail().assertNothingBatched()
 
     # The assertions, forwarded to the fake so `Bus.assertDispatched(...)` reads as in Laravel
     @classmethod

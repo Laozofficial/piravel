@@ -739,7 +739,9 @@ class TestCase(unittest.TestCase):
                 className = seeder.rsplit(".", 1)[-1]
                 module = importlib.import_module(seeder if "." in seeder else f"database.seeders.{seeder}")
                 seeder = getattr(module, className)
-            (seeder() if isinstance(seeder, type) else seeder).run()
+            instance = seeder() if isinstance(seeder, type) else seeder
+            # Calling the seeder (not .run()) honours WithoutModelEvents, as db:seed does
+            instance() if callable(instance) else instance.run()
         return this
 
     def _tableOf(this, table: Any) -> str:

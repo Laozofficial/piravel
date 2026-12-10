@@ -237,3 +237,21 @@ def test_redis_session_driver_keeps_sessions_under_expiring_keys(project, monkey
     assert again.get("cart") == [1, 2]
     store.destroy(session.getId())
     assert key not in fake.values
+
+
+def test_sftp_private_keys_of_any_common_type_load():
+    import pytest
+
+    paramiko = pytest.importorskip("paramiko")
+    pytest.importorskip("cryptography")
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+
+    from venom.storage.disks import _loadPrivateKey
+
+    ed25519Pem = ed25519.Ed25519PrivateKey.generate().private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH, serialization.NoEncryption()).decode()
+    ecdsaPem = ec.generate_private_key(ec.SECP256R1()).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode()
+    assert isinstance(_loadPrivateKey(paramiko, ed25519Pem, None), paramiko.Ed25519Key)
+    assert isinstance(_loadPrivateKey(paramiko, ecdsaPem, None), paramiko.ECDSAKey)

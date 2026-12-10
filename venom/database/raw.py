@@ -355,6 +355,45 @@ class DB:
         return DB.connection().table(name)
 
 
+    # Connection lifecycle and query events, answered by the ORM's connections when it is registered
+
+    @staticmethod
+    def listen(callback: Callable[[Any], Any]) -> None:
+        """Call callback(query) after every query: DB.listen(lambda query: log(query.sql, query.time))."""
+        DB._ormManager("DB.listen").listen(callback)
+
+    @staticmethod
+    def afterCommit(callback: Callable[[], Any]) -> None:
+        """Run callback once the current transaction commits, or now when there is none."""
+        if Database.hasConnections():
+            DB._ormManager("DB.afterCommit").afterCommit(callback)
+        elif DB.transactionLevel() == 0:
+            callback()
+        else:
+            raise RuntimeError("DB.afterCommit inside a transaction needs VenomORM: pip install \"venom-framework[venomorm]\".")
+
+    @staticmethod
+    def disconnect(name: str | None = None) -> None:
+        """Close this thread's connection; the next query opens it again."""
+        if Database.hasConnections():
+            DB._ormManager("DB.disconnect").disconnect(name)
+        else:
+            manager.connection(name).disconnect()
+
+    @staticmethod
+    def reconnect(name: str | None = None) -> Any:
+        DB.disconnect(name)
+        return DB.connection(name)
+
+    @staticmethod
+    def _ormManager(feature: str) -> Any:
+        try:
+            from venomorm import DB as ormDatabase
+        except ImportError as error:
+            raise RuntimeError(f"{feature} needs VenomORM: pip install \"venom-framework[venomorm]\".") from error
+        return ormDatabase
+
+
 def configureRawDatabase(settings: dict[str, Any] | None, basePath: Path | None) -> None:
     """Called at boot with config/database.py; connections open on first use."""
     if not isinstance(settings, dict) or not settings.get("connections"):

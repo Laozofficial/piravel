@@ -56,7 +56,7 @@ class Limited(Job):
 
 class Flaky(Job):
     def middleware(this):
-        return [ThrottlesExceptions(2, 1)]
+        return [ThrottlesExceptions(2, 60)]
 
     def handle(this):
         note('flaky')
