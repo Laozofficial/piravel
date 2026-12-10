@@ -8,8 +8,8 @@
     Log.withContext({'request_id': rid}).debug('...')
 
 config/logging.py has Laravel's shape: a default channel and `channels` with drivers single,
-daily, stack, stderr, stdout, errorlog, syslog, null, python (the standard logging module) and
-custom (`via` names a callable that builds the channel). Lines look like Laravel's:
+daily, stack, stderr, stdout, errorlog, syslog, slack (an incoming webhook), null, python (the
+standard logging module) and custom (`via` names a callable that builds the channel). Lines look like Laravel's:
 
     [2026-12-09 10:15:02] local.ERROR: Payment failed {"order":7}
 
@@ -184,6 +184,54 @@ class SyslogChannel(Channel):
             logging.getLogger(this.ident).log(_PYTHON_LEVELS.get(record.level, logging.INFO), record.formatted(this.environment()))
 
 
+class SlackChannel(Channel):
+    """slack: posts each line to an incoming webhook, through the Http client. Defaults to the
+    critical level, as Laravel's does, so only what someone must see reaches the channel:
+
+        'slack': {'driver': 'slack', 'url': env('LOG_SLACK_WEBHOOK_URL'), 'username': 'Venom Log',
+                  'emoji': ':boom:', 'level': 'critical'}
+    """
+
+    COLORS = {"debug": "#cccccc", "info": "good", "notice": "good", "warning": "warning", "error": "danger",
+              "critical": "danger", "alert": "danger", "emergency": "danger"}
+
+    def __init__(this, name: str, config: dict[str, Any], environment: Callable[[], str]) -> None:
+        super().__init__(name, {**config, "level": config.get("level") or "critical"})
+        this.environment = environment
+        this.url = str(config.get("url") or "")
+        this.username = str(config.get("username") or "Venom Log")
+        this.emoji = str(config.get("emoji") or ":boom:")
+        this.short = bool(config.get("short", False))
+        this.withContext = bool(config.get("context", True))
+
+    def payload(this, record: LogRecord) -> dict[str, Any]:
+        attachment: dict[str, Any] = {"color": this.COLORS.get(record.level, "danger"), "fallback": record.message,
+                                      "ts": int(record.time.timestamp())}
+        if this.short:
+            attachment["title"] = f"{this.environment()}.{record.level.upper()}: {record.message}"
+        else:
+            attachment["title"] = "Message"
+            attachment["text"] = record.message
+            attachment["fields"] = [{"title": "Level", "value": record.level.upper(), "short": True},
+                                    {"title": "Environment", "value": this.environment(), "short": True}]
+            context = _serialisableContext(record.context) if this.withContext else {}
+            if context:
+                attachment["fields"].append({"title": "Context", "value": json.dumps(context, default=str, ensure_ascii=False),
+                                             "short": False})
+        payload: dict[str, Any] = {"username": this.username, "attachments": [attachment]}
+        payload["icon_emoji" if this.emoji.startswith(":") else "icon_url"] = this.emoji
+        if this.config.get("channel"):
+            payload["channel"] = this.config["channel"]
+        return payload
+
+    def write(this, record: LogRecord) -> None:
+        if not this.url:
+            raise ValueError(f"Log channel [{this.name}] uses the slack driver but has no 'url'.")
+        from venom.http.client import Http
+
+        Http.asJson().post(this.url, this.payload(record)).throw()
+
+
 class NullChannel(Channel):
     def write(this, record: LogRecord) -> None:
         pass
@@ -350,6 +398,8 @@ class LogManager:
             return PythonLoggingChannel(name, config, this.environment)
         if driver == "syslog":
             return SyslogChannel(name, config, this.environment)
+        if driver == "slack":
+            return SlackChannel(name, config, this.environment)
         if driver == "null":
             return NullChannel(name, config)
         if driver == "array":
@@ -535,4 +585,4 @@ def bootLogging(app: Any) -> LogManager:
 
 
 __all__ = ["Channel", "FileChannel", "DailyChannel", "LEVELS", "Log", "LogFacade", "LogFake", "LogManager", "LogRecord",
-           "Logger", "MemoryChannel", "StackChannel", "bootLogging", "defaultConfig"]
+           "Logger", "MemoryChannel", "SlackChannel", "StackChannel", "bootLogging", "defaultConfig"]

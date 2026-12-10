@@ -1,0 +1,7 @@
+from enum import Enum
+
+
+class {{ class }}({{ base }}):
+    """An enumeration. Add the cases below, for example: DRAFT = 'draft'."""
+
+    pass

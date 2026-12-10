@@ -326,6 +326,37 @@ class CookieSessionStore(SessionStore):
         this.outgoing.pop(identifier, None)
 
 
+class RedisSessionStore(SessionStore):
+    """Sessions in Redis, each under its own key that expires with the session lifetime. Uses the
+    connection named by the session config's `connection` (config/database.py, under `redis`)."""
+
+    def __init__(this, client: Any, lifetimeMinutes: int = 120, prefix: str = "venom_session:") -> None:
+        this.client = client
+        this.lifetimeMinutes = lifetimeMinutes
+        this.prefix = prefix
+
+    def _key(this, identifier: str) -> str:
+        return this.prefix + identifier
+
+    def read(this, identifier: str) -> dict[str, Any] | None:
+        raw = this.client.get(this._key(identifier))
+        if not raw:
+            return None
+        try:
+            return json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+        except ValueError:
+            return None
+
+    def write(this, identifier: str, data: dict[str, Any]) -> None:
+        this.client.set(this._key(identifier), json.dumps(data, default=str), ex=max(60, this.lifetimeMinutes * 60))
+
+    def destroy(this, identifier: str) -> None:
+        this.client.delete(this._key(identifier))
+
+    def gc(this, lifetimeMinutes: int) -> None:
+        """Redis expires the keys itself."""
+
+
 class SessionManager:
     """Reads config/session.py and hands out Session objects for the chosen driver."""
 
@@ -352,6 +383,8 @@ class SessionManager:
         this.connectionResolver = connectionResolver
         this._array = ArraySessionStore()
         this._file: FileSessionStore | None = None
+        this._redis: RedisSessionStore | None = None
+        this.redisPrefix = str(settings.get("prefix") or f"{_slug(appName)}_session:")
         this._customDrivers: dict[str, Any] = {}
 
     def extend(this, driver: str, factory: Any) -> "SessionManager":
@@ -373,7 +406,13 @@ class SessionManager:
             if this._file is None:
                 this._file = FileSessionStore(this.folder, this.lifetime)
             return this._file
-        raise ValueError(f"Session driver [{this.driver}] is not supported. Use file, cookie, database or array.")
+        if this.driver == "redis":
+            if this._redis is None:
+                from venom.support.redis import redisConnection
+
+                this._redis = RedisSessionStore(redisConnection(this.connection), this.lifetime, this.redisPrefix)
+            return this._redis
+        raise ValueError(f"Session driver [{this.driver}] is not supported. Use file, cookie, database, redis or array.")
 
     def fromRequest(this, request: Any) -> Session:
         store = this.store()

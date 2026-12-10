@@ -1,0 +1,11 @@
+from venom import ServiceProvider
+
+
+class {{ class }}(ServiceProvider):
+    def register(this):
+        """Register any application services."""
+        pass
+
+    def boot(this):
+        """Bootstrap any application services."""
+        pass

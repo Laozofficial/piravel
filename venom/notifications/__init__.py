@@ -619,6 +619,14 @@ class ChannelManager:
                 this.channels[name] = DatabaseChannel()
             elif name == "broadcast":
                 this.channels[name] = BroadcastChannel()
+            elif name == "slack":
+                from venom.notifications.channels import SlackWebhookChannel
+
+                this.channels[name] = SlackWebhookChannel()
+            elif name in ("vonage", "nexmo"):
+                from venom.notifications.channels import VonageSmsChannel
+
+                this.channels[name] = VonageSmsChannel()
             else:
                 raise ValueError(f"Notification channel [{name}] is not defined. Register it with Notification.extend('{name}', creator).")
         return this.channels[name]
@@ -842,6 +850,17 @@ class NotificationFake:
         count = len({entry["id"] for entry in this.notifications if isinstance(entry["notifiable"], AnonymousNotifiable) and _matches(entry["notification"], notification)})
         assert count == times, f"The expected on-demand [{_wantedName(notification)}] notification was sent {count} times instead of {times} times."
 
+    def assertSentVia(this, notification: Any, channel: str, callback: Callable[..., bool] | None = None) -> None:
+        """The notification went out on this channel (slack, vonage, mail...). The callback receives
+        the notification, the channel list and the notifiable, as with assertSentTo."""
+        found = [entry for entry in this.notifications if entry["channel"] == channel and _matches(entry["notification"], notification)
+                 and (callback is None or _callWithChannel(callback, entry))]
+        assert found, f"The expected [{_wantedName(notification)}] notification was not sent on the [{channel}] channel."
+
+    def assertNotSentVia(this, notification: Any, channel: str) -> None:
+        found = [entry for entry in this.notifications if entry["channel"] == channel and _matches(entry["notification"], notification)]
+        assert not found, f"The [{_wantedName(notification)}] notification was sent on the [{channel}] channel unexpectedly."
+
     def sentNotifications(this) -> list[dict[str, Any]]:
         return list(this.notifications)
 
@@ -986,6 +1005,14 @@ class NotificationFacade:
         cls._fakeOrFail().assertSentOnDemandTimes(notification, times)
 
     @classmethod
+    def assertSentVia(cls, notification: Any, channel: str, callback: Callable[..., bool] | None = None) -> None:
+        cls._fakeOrFail().assertSentVia(notification, channel, callback)
+
+    @classmethod
+    def assertNotSentVia(cls, notification: Any, channel: str) -> None:
+        cls._fakeOrFail().assertNotSentVia(notification, channel)
+
+    @classmethod
     def sent(cls, notifiable: Any, notification: Any, callback: Callable[..., bool] | None = None) -> list[Notification]:
         return cls._fakeOrFail().sent(notifiable, notification, callback)
 
@@ -1003,7 +1030,7 @@ def _facadeOnTheBaseClass() -> None:
     `class InvoicePaid(Notification)` and `Notification.send(users, InvoicePaid())`."""
     for name in ["send", "sendNow", "route", "routes", "channel", "driver", "extend", "fake", "restore", "assertSentTo",
                  "assertSentToTimes", "assertNotSentTo", "assertNothingSent", "assertNothingSentTo", "assertSentTimes",
-                 "assertCount", "assertSentOnDemand", "assertSentOnDemandTimes", "sent", "sentTo", "sentNotifications"]:
+                 "assertCount", "assertSentOnDemand", "assertSentOnDemandTimes", "assertSentVia", "assertNotSentVia", "sent", "sentTo", "sentNotifications"]:
         setattr(Notification, name, classmethod(_delegate(name)))
 
 

@@ -7,7 +7,8 @@
     Storage.fake('avatars'); Storage.disk('avatars').assertExists('1.png')
 
 Drivers: local (the only one Laravel ships too), s3 (SigV4 by hand, no SDK, also works against
-MinIO, R2, Spaces and any S3 compatible endpoint), plus Storage.extend for one of your own.
+MinIO, R2, Spaces and any S3 compatible endpoint), ftp, sftp (paramiko), scoped (another disk under
+a prefix), plus Storage.extend for one of your own. 'read-only': True makes any disk refuse writes.
 config/filesystems.py holds the disks; `venom storage:link` makes public/storage point at
 storage/app/public, and a local disk with `serve` set is also served by the app at its `url`.
 """
@@ -748,10 +749,32 @@ class FilesystemManager:
             disk = LocalDisk(settings, this.basePath)
         elif driver == "s3":
             disk = S3Disk(settings)
+        elif driver in ("ftp", "sftp", "scoped"):
+            disk = this._createExtraDriver(driver, settings, name)
         else:
             raise ValueError(f"Driver [{driver}] is not supported.")
+        if settings.get("read-only") or settings.get("readOnly"):
+            from venom.storage.disks import ReadOnlyDisk
+
+            disk.name = name
+            disk = ReadOnlyDisk(disk, settings)
         disk.name = name
         return disk
+
+    def _createExtraDriver(this, driver: str, settings: dict[str, Any], name: str) -> Disk:
+        from venom.storage.disks import FtpDisk, ScopedDisk, SftpDisk
+
+        if driver == "ftp":
+            return FtpDisk(settings)
+        if driver == "sftp":
+            return SftpDisk(settings)
+        parent = settings.get("disk")
+        if not parent:
+            raise ValueError(f"Scoped disk [{name}] needs a 'disk' to scope.")
+        # The parent's own config, with this disk's extra options (visibility, throw) laid over it
+        inner = this.resolve(str(parent), {**this.diskConfig(str(parent)), **{key: value for key, value in settings.items()
+                                                                              if key not in ("driver", "disk", "prefix", "read-only", "readOnly")}})
+        return ScopedDisk(inner, str(settings.get("prefix") or ""), settings)
 
     def build(this, config: dict[str, Any] | str) -> Disk:
         """An on-demand disk: Storage.build('/tmp/x') or Storage.build({'driver': 'local', 'root': ...})."""

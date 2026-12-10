@@ -70,6 +70,9 @@ def viewExists(name: str) -> bool:
 class View:
     """What view() returns: renders on demand, answers as an HTML response, chains with_()."""
 
+    # Tests set a list here to collect the views that became responses (assertViewIs, assertViewHas)
+    recorded: list["View"] | None = None
+
     def __init__(this, inner: FangView) -> None:
         this.inner = inner
         this.name = inner.name
@@ -82,7 +85,13 @@ class View:
         return this.inner.render()
 
     def toResponse(this, status: int = 200, headers: dict[str, str] | None = None) -> HTMLResponse:
+        if View.recorded is not None:
+            View.recorded.append(this)
         return HTMLResponse(this.render(), status_code=status, headers=headers)
+
+    @property
+    def data(this) -> dict[str, Any]:
+        return this.inner.data
 
     def __str__(this) -> str:
         return this.render()

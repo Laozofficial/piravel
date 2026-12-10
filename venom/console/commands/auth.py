@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from venom.console import Command
-from venom.console.commands.make.generator import STUBS
+from venom.console.commands.make.generator import stubPath
 from venom.console.commands.orm import RequiresVenomorm
 from venom.support.project import NotAProject, basePath, bootApplication
 
@@ -24,7 +24,7 @@ class ProjectCommand(Command):
             raise
 
     def render(this, stub: str, replacements: dict[str, str] | None = None) -> str:
-        source = (STUBS / stub).read_text(encoding="utf-8")
+        source = stubPath(stub).read_text(encoding="utf-8")
         for key, value in (replacements or {}).items():
             source = re.sub(r"\{\{\s*" + re.escape(key) + r"\s*\}\}", value, source)
         return source

@@ -1,0 +1,4 @@
+class {{ class }}:
+    """Model events. Register it in a service provider's boot(): YourModel.observe({{ class }})"""
+
+    pass
