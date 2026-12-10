@@ -1,0 +1,4 @@
+class {{ class }}:
+    """A mixin (Laravel's trait): list it among a class's bases to share these methods."""
+
+    pass

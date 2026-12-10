@@ -1,0 +1,24 @@
+{{ modelImport }}
+
+class {{ class }}:
+    """Model events for {{ model }}. Register it in a service provider's boot(): {{ model }}.observe({{ class }})"""
+
+    def created(this, {{ modelVariable }}{{ modelHint }}):
+        """Handle the {{ model }} "created" event."""
+        pass
+
+    def updated(this, {{ modelVariable }}{{ modelHint }}):
+        """Handle the {{ model }} "updated" event."""
+        pass
+
+    def deleted(this, {{ modelVariable }}{{ modelHint }}):
+        """Handle the {{ model }} "deleted" event."""
+        pass
+
+    def restored(this, {{ modelVariable }}{{ modelHint }}):
+        """Handle the {{ model }} "restored" event."""
+        pass
+
+    def forceDeleted(this, {{ modelVariable }}{{ modelHint }}):
+        """Handle the {{ model }} "forceDeleted" event."""
+        pass

@@ -154,6 +154,14 @@ _ORM_NAMES = {
     "Seeder", "Sequence", "SoftDeletes", "fake",
 }
 
+# Batches, job middleware, Slack and Vonage notifications, and the console progress bar.
+from venom.console.prompts import ProgressBar
+from venom.contracts import ShouldBeEncrypted
+from venom.notifications.channels import SlackMessage, VonageMessage
+from venom.queue import QueueBusy
+from venom.queue.batching import Batch, Batchable, PendingBatch
+from venom.queue.middleware import RateLimited, Skip, SkipIfBatchCancelled, ThrottlesExceptions, WithoutOverlapping
+
 
 def __getattr__(name: str):
     if name in _TOKEN_NAMES:
@@ -309,4 +317,7 @@ __all__ = [
     # HTTP, routing, maintenance mode and error handling parity
     "Cookie", "DiagnosingHealth", "EncryptCookies", "Exceptions", "HandleCors", "InvalidSignatureException",
     "Lottery", "PreventRequestsDuringMaintenance", "URL", "ValidateSignature", "report_if", "report_unless",
+    # Queues, notifications and console parity
+    "Batch", "Batchable", "PendingBatch", "ProgressBar", "QueueBusy", "RateLimited", "ShouldBeEncrypted", "Skip",
+    "SkipIfBatchCancelled", "SlackMessage", "ThrottlesExceptions", "VonageMessage", "WithoutOverlapping",
 ]

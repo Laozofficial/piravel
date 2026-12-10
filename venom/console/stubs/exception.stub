@@ -1,0 +1,3 @@
+class {{ class }}(Exception):
+    """An exception of the application's own."""
+{{ methods }}

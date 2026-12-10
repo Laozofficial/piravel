@@ -55,5 +55,23 @@ def projectApplication(start: str | os.PathLike | None = None, fresh: bool = Fal
 
 def bootApplication(start: str | os.PathLike | None = None):
     """The project's Application, booted: config loaded, database configured, routes registered.
-    Uses bootstrap/app.py when the project has one so commands and the server share one object."""
+    Uses bootstrap/app.py when the project has one so commands and the server share one object.
+    Inside Artisan.call the running application is reused, so a command called from a request or
+    a job sees the same config, database and fakes."""
+    from venom.console.artisan import Artisan
+
+    if Artisan.callDepth > 0:
+        running = _runningApplication(start)
+        if running is not None:
+            return running
     return projectApplication(start).boot()
+
+
+def _runningApplication(start: str | os.PathLike | None):
+    from venom.foundation.application import Application
+
+    try:
+        current = Application.current()
+    except RuntimeError:
+        return None
+    return current if current.booted and current.basePath == basePath(start) else None

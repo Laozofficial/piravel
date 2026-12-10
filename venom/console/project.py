@@ -3,6 +3,9 @@
 * closure commands from routes/console.py (`Artisan.command(...)`)
 * Command subclasses in app/Console/Commands
 
+It also adds the framework commands listed in venom.console.commands.registry, which have no
+entry point of their own yet.
+
 venom-console calls `registerProjectCommands` through the `venom.command_providers` entry point.
 """
 
@@ -30,6 +33,9 @@ def projectRoot() -> Path | None:
 
 
 def registerProjectCommands(console: Any) -> None:
+    from venom.console.commands.registry import registerFrameworkCommands
+
+    registerFrameworkCommands(console)
     root = projectRoot()
     if root is None:
         return

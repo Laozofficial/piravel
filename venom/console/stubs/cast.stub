@@ -1,0 +1,13 @@
+from venomorm import CastsAttributes
+
+
+class {{ class }}(CastsAttributes):
+    """A custom cast. Use it on a model: casts = {'address': {{ class }}}"""
+
+    def get(this, model, key, value, attributes):
+        """Turn the stored value into what model.{key} returns."""
+        return value
+
+    def set(this, model, key, value, attributes):
+        """Turn the assigned value into what is stored. Return a dict to fill several columns."""
+        return value

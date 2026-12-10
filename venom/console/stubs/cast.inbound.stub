@@ -1,0 +1,9 @@
+from venomorm import CastsInboundAttributes
+
+
+class {{ class }}(CastsInboundAttributes):
+    """A cast that only changes values on their way into the database. casts = {'email': {{ class }}}"""
+
+    def set(this, model, key, value, attributes):
+        """Turn the assigned value into what is stored."""
+        return value

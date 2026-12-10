@@ -41,6 +41,45 @@ class ReportableCallback:
 class Exceptions:
     """The exception handler's settings. app.exceptions is the one the application uses."""
 
+    # Laravel's Exceptions facade also fakes in tests: Exceptions.fake(), then
+    # Exceptions.assertReported(ValueError). These hand over to venom.testing.Exceptions.
+
+    @classmethod
+    def fake(cls) -> Any:
+        from venom.testing import Exceptions as TestingExceptions
+
+        return TestingExceptions.fake()
+
+    @classmethod
+    def restore(cls) -> None:
+        from venom.testing import Exceptions as TestingExceptions
+
+        TestingExceptions.restore()
+
+    @classmethod
+    def assertReported(cls, exception: Any) -> None:
+        from venom.testing import Exceptions as TestingExceptions
+
+        TestingExceptions._fakeOrFail().assertReported(exception)
+
+    @classmethod
+    def assertNotReported(cls, exception: Any) -> None:
+        from venom.testing import Exceptions as TestingExceptions
+
+        TestingExceptions._fakeOrFail().assertNotReported(exception)
+
+    @classmethod
+    def assertReportedCount(cls, count: int) -> None:
+        from venom.testing import Exceptions as TestingExceptions
+
+        TestingExceptions._fakeOrFail().assertReportedCount(count)
+
+    @classmethod
+    def assertNothingReported(cls) -> None:
+        from venom.testing import Exceptions as TestingExceptions
+
+        TestingExceptions._fakeOrFail().assertNothingReported()
+
     def __init__(this) -> None:
         this.reportCallbacks: list[ReportableCallback] = []
         this.renderCallbacks: list[tuple[tuple[type, ...], Callable[..., Any]]] = []
