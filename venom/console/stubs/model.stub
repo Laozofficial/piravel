@@ -3,13 +3,23 @@ from venomorm import HasFactory, Model
 
 class {{ class }}(HasFactory, Model):
     # The table name is derived from the class ({{ table }}). Override with: table = '{{ table }}'
-    # Its columns come from the migration: every column but id and the timestamps can be mass
-    # assigned, and boolean, date and datetime columns are cast for you. To choose yourself, set
-    # fillable = ['title', 'body'] (or guarded = ['is_admin']). Casts written here win.
+
+    # Mass assignment, as in Laravel: the columns a request may fill, the ones it may not, or
+    # both. With neither, every column of the table but id and the timestamps can be filled.
+    # fillable = ['title', 'body']
+    # guarded = ['is_admin']
+
+    # Casts written here win over the ones read from the column types.
     casts = {}
 
-    # Relationships are class attributes that name the related model. Import the kind from venom:
-    # user     = BelongsTo('User')                  # {{ table }}.user_id points at users.id
-    # comments = HasMany('Comment')                 # comments has a column for this model's id
-    # tags     = BelongsToMany('Tag')               # through a pivot table such as post_tag
-    # images   = MorphMany('Image', 'imageable')    # images.imageable_type + images.imageable_id
+    # Relationships are methods, as in Laravel. post.comments reads the rows; post.comments()
+    # is the query, for post.comments().where(...) or post.comments().create({...}).
+    #
+    # def user(this):
+    #     return this.belongsTo('User')            # {{ table }}.user_id points at users.id
+    #
+    # def comments(this):
+    #     return this.hasMany('Comment')           # comments has a column for this model's id
+    #
+    # def tags(this):
+    #     return this.belongsToMany('Tag')         # through a pivot table such as post_tag

@@ -41,7 +41,8 @@ def test_stubs_import_only_what_they_use(project, console):
     factory = (project / "database/factories/PostFactory.py").read_text(encoding="utf-8")
     assert factory.startswith("from venomorm import Factory\n")
     migration = next((project / "database/migrations").glob("*create_posts_table.py")).read_text(encoding="utf-8")
-    assert "from venomorm.schema import id, timestamps\n" in migration
+    assert migration.startswith("from venomorm import Migration, Schema\n")
+    assert "def up(this):" in migration and "def down(this):" in migration
 
 
 def test_route_list_names_class_middleware_and_invokable_controllers(project, console):

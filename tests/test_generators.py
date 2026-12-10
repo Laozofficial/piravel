@@ -42,7 +42,8 @@ def test_make_model_with_all(project, console):
     assert len(migrations) == 1
     assert re.match(r"\d{4}_\d{2}_\d{2}_\d{6}_create_posts_table\.py", migrations[0].name)
     migration = migrations[0].read_text()
-    assert "class CreatePostsTable(Migration):" in migration and "create = 'posts'" in migration
+    assert "class CreatePostsTable(Migration):" in migration and "with Schema.create('posts') as table:" in migration
+    assert "Schema.dropIfExists('posts')" in migration
     policy = (project / "app/Policies/PostPolicy.py").read_text()
     assert "def update(this, user: User, post: Post):" in policy
     assert (project / "app/Http/Controllers/PostController.py").exists()
