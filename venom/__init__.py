@@ -18,6 +18,7 @@ from venom_validator import (
 )
 from venom_auth import (
     Authenticatable,
+    Authorizable,
     AuthenticationException,
     AuthorizationException,
     Gate,
@@ -161,7 +162,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module 'venom' has no attribute {name!r}")
 
 
-__version__ = "0.0.9"
+__version__ = "0.0.10"
 
 __all__ = [
     "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
@@ -201,6 +202,7 @@ __all__ = [
     "trans_choice",
     "Auth",
     "Authenticatable",
+    "Authorizable",
     "AuthenticationException",
     "AuthorizationException",
     "Fang",

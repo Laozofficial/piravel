@@ -25,6 +25,14 @@ Fang.environment = lambda: str(config("app.env", "production"))
 Fang.errors = lambda: _errorsFromContext()
 Fang.csrfToken = lambda: _tokenFromContext()
 Fang.authCheck = lambda *guard: _userFromContext() is not None
+Fang.gateCheck = lambda method, abilities, arguments: _gateCheck(method, abilities, arguments)
+
+
+def _gateCheck(method: str, abilities: Any, arguments: list) -> bool:
+    """@can / @cannot / @canany ask the Gate, about the logged-in user, as Blade does."""
+    from venom_auth import Gate
+
+    return bool(getattr(Gate, method)(abilities, arguments))
 
 
 def _shareHelpers() -> None:
