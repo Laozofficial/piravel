@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "venom-framework"
-version = "0.0.12"
+version = "0.0.13"
 description = "Laravel for people who have never written Python."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -24,11 +24,12 @@ classifiers = [
   "Topic :: Internet :: WWW/HTTP :: WSGI :: Application",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
-dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.4,<0.1", "venom-auth>=0.0.5,<0.1", "venom-validator>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10", "cryptography>=42", "httpx>=0.27"]
+dependencies = ["venom-console>=0.0.1,<0.1", "venom-fang>=0.0.4,<0.1", "venom-auth>=0.0.5,<0.1", "venom-validator>=0.0.1,<0.1", "starlette>=0.40", "uvicorn[standard]>=0.30", "a2wsgi>=1.10", "cryptography>=42", "httpx>=0.27", "venom-orm>=0.0.6,<0.1"]
 
 [project.optional-dependencies]
-# The ORM is a package of its own, so any ORM can take its place (docs/design.md, section 16).
-# `venom new` installs VenomORM, the default, with the driver for the database you pick.
+# VenomORM is installed with the framework, as Eloquent is with Laravel. It is still a package
+# of its own, so an app can turn it off with dontDiscover and use another ORM (docs/design.md,
+# section 16). These extras add the database driver; `venomorm` is kept so older installs work.
 venomorm = ["venom-orm>=0.0.6,<0.1"]
 mysql = ["venom-orm[mysql]>=0.0.6,<0.1"]
 mariadb = ["venom-orm[mariadb]>=0.0.6,<0.1"]

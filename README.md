@@ -54,7 +54,7 @@ A Laravel developer relearns exactly one rule: `public function name()` becomes
 ## Quick start
 
 ```
-pip install "venom-framework[venomorm]"
+pip install venom-framework
 venom new blog
 cd blog
 venom serve
@@ -63,10 +63,10 @@ venom serve
 `venom new` asks which database the app will use (SQLite, MySQL, MariaDB or PostgreSQL),
 writes the matching `.env`, and installs the driver for it along with the framework.
 Pass `--database=mysql` to skip the question. SQLite needs nothing extra. On an existing
-install, the driver comes from an extra:
+install, the driver comes from an extra. VenomORM itself always comes with the framework:
 
 ```
-pip install venom-framework[mysql]      # or venom[mariadb], venom[pgsql], venom[all]; each brings VenomORM
+pip install venom-framework[mysql]      # or venom-framework[mariadb], [pgsql], [all]
 ```
 
 Until the first PyPI release, install the packages from GitHub:

@@ -11,6 +11,12 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.13] - 2026-12-10
+
+### Changed
+
+- VenomORM (`venom-orm`) is installed with the framework, as Eloquent is with Laravel: `pip install venom-framework` is enough. The `venomorm` extra still works, and an app that uses another ORM can still leave VenomORM out with `dontDiscover = ['venomorm']`.
+
 ## [0.0.12] - 2026-12-10
 
 ### Fixed
@@ -155,7 +161,8 @@ read and patched:
 
 The first release. The framework. `response().view(name, data, status)` renders the view with any status.
 
-[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.12...0.x
+[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.13...0.x
+[0.0.13]: https://github.com/Laozofficial/venom/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/Laozofficial/venom/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/Laozofficial/venom/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/Laozofficial/venom/compare/v0.0.9...v0.0.10
