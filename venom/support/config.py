@@ -52,6 +52,20 @@ def loadFromFolder(folder: Path) -> None:
         _store[file.stem] = {**_store.get(file.stem, {}), **values}
 
 
+def loadFromCache(file: Path) -> bool:
+    """The configuration `venom config:cache` wrote, in place of config/*.py. False when there is none."""
+    import json
+
+    if not file.is_file():
+        return False
+    values = json.loads(file.read_text(encoding="utf-8"))
+    if not isinstance(values, dict):
+        return False
+    _store.clear()
+    _store.update(values)
+    return True
+
+
 def config(key: str | None = None, default: Any = None) -> Any:
     if not _store:
         loadDefaults()

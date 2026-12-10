@@ -43,10 +43,9 @@ class Redirector:
         from venom.routing import Route
 
         if params is not None and not isinstance(params, dict):
-            key = getattr(params, "getRouteKey", lambda: getattr(params, "id", params))()
             route = Route.router.byName(name)
             first = _firstParam(route.uri) if route else None
-            params = {first: key} if first else {}
+            params = {first: params} if first else {}
         this._url = Route.router.url(name, params)
         this._status = status
         return this

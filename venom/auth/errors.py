@@ -81,7 +81,12 @@ def validationResponse(request: Any, error: ValidationException) -> Response:
 def _flashableInput(request: Any) -> dict:
     from venom_validator.files import isUploadedFile
 
+    from venom.foundation.exceptions import currentExceptions
+
     hidden = {"password", "password_confirmation", "current_password", "_token", "_method"}
+    handler = currentExceptions()
+    if handler is not None:
+        hidden.update(handler.dontFlashKeys)
     return {key: value for key, value in request.all().items()
             if key not in hidden and not isUploadedFile(value) and not isinstance(value, (bytes, bytearray))}
 

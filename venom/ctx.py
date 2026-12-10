@@ -38,7 +38,14 @@ if TYPE_CHECKING:
     from venom.storage import Storage as _StorageFacade
     from venom.support.config import ConfigRepository as Config
     from venom_auth.access import Gate
-    from venom_auth.manager import RequestAuth as Auth
+    from venom_auth.manager import RequestAuth as _RequestAuth
+
+    from venom.auth.user_type import CurrentUser as _CurrentUser
+
+    class Auth(_RequestAuth):
+        """The request's auth, with user() typed as the app's User model."""
+
+        def user(this) -> _CurrentUser | None: ...
 
     # The facades are injected as the facade class itself.
     Cache = type[_CacheFacade]

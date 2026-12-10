@@ -14,7 +14,7 @@ without them gets a `web` session guard over app.Models.User.
 from __future__ import annotations
 
 import importlib
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from venom_auth import Auth as BaseAuth
 from venom_auth import Hash, Socialite
@@ -23,6 +23,9 @@ from venom_auth.socialite import socialite
 
 from venom.foundation.context import context
 from venom.support.config import config
+
+if TYPE_CHECKING:
+    from venom.auth.user_type import CurrentUser, TypedAuthScope
 
 
 def currentAuth() -> RequestAuth:
@@ -126,6 +129,20 @@ class Auth(BaseAuth):
     """The facade, plus `Auth.routes()` for the login scaffolding `make:auth` writes."""
 
     resolver = staticmethod(currentAuth)
+
+    if TYPE_CHECKING:
+        # Seen by type checkers only: the facade forwards these at run time.
+        @classmethod
+        def user(cls) -> CurrentUser | None: ...
+
+        @classmethod
+        def id(cls) -> Any: ...
+
+        @classmethod
+        def check(cls) -> bool: ...
+
+        @classmethod
+        def guard(cls, name: str | None = None) -> TypedAuthScope: ...
 
     @classmethod
     def routes(cls, register: bool = True, reset: bool = True, verify: bool = False, logout: bool = True) -> None:

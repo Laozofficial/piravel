@@ -16,7 +16,7 @@ import base64
 import hashlib
 import hmac
 from http.cookies import SimpleCookie
-from typing import Any
+from typing import Any, Callable
 
 
 class Cookie:
@@ -31,10 +31,58 @@ class Cookie:
         this.httpOnly = httpOnly
         this.sameSite = sameSite
 
-    def applyTo(this, response: Any) -> None:
-        response.set_cookie(this.name, this.value, max_age=None if this.minutes is None else this.minutes * 60,
+    def applyTo(this, response: Any, encrypter: Callable[[str, str], str] | None = None) -> None:
+        value = encrypter(this.name, this.value) if encrypter is not None and this.value else this.value
+        response.set_cookie(this.name, value, max_age=None if this.minutes is None else this.minutes * 60,
                             path=this.path, domain=this.domain, secure=this.secure, httponly=this.httpOnly,
                             samesite=this.sameSite)
+
+    # The Cookie facade: Laravel's Cookie::queue, Cookie::queued, Cookie::forget on the current request.
+
+    @classmethod
+    def jar(cls) -> "CookieJar":
+        from venom.support.helpers import cookie
+
+        return cookie()
+
+    @classmethod
+    def queue(cls, name: "str | Cookie", value: str = "", minutes: int | None = None, **options: Any) -> "CookieJar":
+        """Send a cookie with whatever response this request returns."""
+        return cls.jar().queue(name, value, minutes, **options)
+
+    @classmethod
+    def queued(cls, name: str, default: Any = None) -> "Cookie | None":
+        """The cookie queued under this name, not yet sent."""
+        return cls.jar().queued.get(name, default)
+
+    @classmethod
+    def hasQueued(cls, name: str) -> bool:
+        return cls.jar().hasQueued(name)
+
+    @classmethod
+    def unqueue(cls, name: str) -> "CookieJar":
+        return cls.jar().unqueue(name)
+
+    @classmethod
+    def forget(cls, name: str, **options: Any) -> "CookieJar":
+        """Expire the cookie in the browser."""
+        return cls.jar().forget(name, **options)
+
+    @classmethod
+    def get(cls, name: str, default: Any = None) -> Any:
+        return cls.jar().get(name, default)
+
+    @classmethod
+    def has(cls, name: str) -> bool:
+        return cls.jar().has(name)
+
+    @classmethod
+    def make(cls, name: str, value: str, minutes: int | None = None, **options: Any) -> "Cookie":
+        return cls.jar().make(name, value, minutes, **options)
+
+    @classmethod
+    def forever(cls, name: str, value: str, **options: Any) -> "Cookie":
+        return cls.jar().forever(name, value, **options)
 
 
 class CookieJar:
@@ -43,6 +91,8 @@ class CookieJar:
         this.defaults = {"path": "/", "domain": None, "secure": False, "httpOnly": True, "sameSite": "lax", **(defaults or {})}
         this.queued: dict[str, Cookie] = {}
         this.forgotten: list[Cookie] = []
+        # Set by EncryptCookies: encrypts a queued value as it is written onto the response
+        this.encrypter: Callable[[str, str], str] | None = None
 
     def get(this, name: str, default: Any = None) -> Any:
         if name in this.queued:
@@ -81,7 +131,13 @@ class CookieJar:
 
     def applyTo(this, response: Any) -> None:
         for cookie in list(this.forgotten) + list(this.queued.values()):
-            cookie.applyTo(response)
+            cookie.applyTo(response, this.encrypter)
+
+
+def cookieValuePrefix(name: str, key: bytes) -> str:
+    """Laravel's CookieValuePrefix: ties an encrypted value to its cookie name, so one cookie's
+    value cannot be replayed under another name."""
+    return hmac.new(key, (name + "v2").encode("utf-8"), hashlib.sha1).hexdigest() + "|"
 
 
 def parseCookieHeader(header: str | None) -> dict[str, str]:
