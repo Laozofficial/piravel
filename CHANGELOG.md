@@ -11,6 +11,16 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.9] - 2026-12-10
+
+### Added
+
+- `venom serve` sets `VENOM_DEV_SERVER=1` while it reloads, so packages can refresh generated development files on each reload. VenomORM 0.0.5 uses it to keep model types up to date.
+
+### Changed
+
+- The database extras need venom-orm 0.0.5 or later.
+
 ## [0.0.8] - 2026-12-10
 
 ### Added
