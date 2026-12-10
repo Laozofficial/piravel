@@ -11,6 +11,18 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.10] - 2026-12-10
+
+### Added
+
+- `this.authorize('update', post)` and `this.authorizeForUser(user, 'update', post)` on the base `Controller`, as Laravel's AuthorizesRequests. A denied check becomes a 403 response.
+- `@can`, `@cannot` and `@canany` in Fang templates, with their `@else...` forms, answered by the Gate (venom-fang 0.0.4).
+- `user.can()`, `user.cannot()`, `user.cant()` and `user.canAny()` on every `Authenticatable` user (venom-auth 0.0.5). `Authorizable` is exported from `venom`.
+
+### Changed
+
+- Needs venom-fang 0.0.4 and venom-auth 0.0.5 or later.
+
 ## [0.0.9] - 2026-12-10
 
 ### Added
