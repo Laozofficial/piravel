@@ -11,6 +11,12 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.12] - 2026-12-10
+
+### Fixed
+
+- `venom-framework` depends on `httpx`. Starlette's test client needs it, so in a fresh environment the tests of a new app failed to start with "The starlette.testclient module requires the httpx2 package".
+
 ## [0.0.11] - 2026-12-10
 
 ### Added
@@ -149,7 +155,8 @@ read and patched:
 
 The first release. The framework. `response().view(name, data, status)` renders the view with any status.
 
-[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.11...0.x
+[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.12...0.x
+[0.0.12]: https://github.com/Laozofficial/venom/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/Laozofficial/venom/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/Laozofficial/venom/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/Laozofficial/venom/compare/v0.0.8...v0.0.9
