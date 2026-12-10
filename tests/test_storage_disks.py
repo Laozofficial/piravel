@@ -240,7 +240,10 @@ def test_redis_session_driver_keeps_sessions_under_expiring_keys(project, monkey
 
 
 def test_sftp_private_keys_of_any_common_type_load():
-    import paramiko
+    import pytest
+
+    paramiko = pytest.importorskip("paramiko")
+    pytest.importorskip("cryptography")
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 
