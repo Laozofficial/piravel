@@ -38,6 +38,7 @@ postgres = ["venom-orm[pgsql]>=0.0.7,<0.1"]
 all = ["venom-orm[all]>=0.0.7,<0.1"]
 # Optional drivers, loaded only when configured: the SQS queue and the SFTP disk.
 sqs = ["boto3>=1.26"]
+dynamodb = ["boto3>=1.26"]
 sftp = ["paramiko>=3"]
 # The QR code on the two-factor settings page
 two-factor = ["segno>=1.5"]

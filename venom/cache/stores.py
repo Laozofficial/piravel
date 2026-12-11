@@ -542,6 +542,289 @@ class RedisStore(Store):
         return _RedisLock(this, name, seconds, owner)
 
 
+# Memcached ----------------------------------------------------------------------------------------------
+
+_MEMCACHED_PICKLED = 1
+_MEMCACHED_NUMBER = 2        # whole numbers are stored as digits, so memcached itself can count them
+
+
+class _MemcachedLock(Lock):
+    def __init__(this, store: "MemcachedStore", name: str, seconds: int, owner: str | None = None) -> None:
+        super().__init__(name, seconds, owner)
+        this.store = store
+
+    def _key(this) -> str:
+        return this.store.prefix + this.name
+
+    def acquire(this) -> bool:
+        return this.store.client.add(this._key(), this.ownerToken.encode("utf-8"), 0, this.seconds or None)
+
+    def release(this) -> bool:
+        if this.isOwnedByCurrentProcess():
+            return this.store.client.delete(this._key())
+        return False
+
+    def forceRelease(this) -> None:
+        this.store.client.delete(this._key())
+
+    def currentOwner(this) -> str | None:
+        found = this.store.client.get(this._key())
+        return found[0].decode("utf-8") if found is not None else None
+
+
+class MemcachedStore(Store):
+    """A memcached server, or several. config/cache.py:
+
+        'memcached': {'driver': 'memcached',
+                      'servers': [{'host': env('MEMCACHED_HOST', '127.0.0.1'),
+                                   'port': env('MEMCACHED_PORT', 11211), 'weight': 100}]}
+    """
+
+    def __init__(this, config: dict[str, Any], client: Any = None) -> None:
+        from venom.support.memcached import MemcachedClient
+
+        this.client = client or MemcachedClient.fromConfig(config)
+        this.prefix = str(config.get("prefix") or "")
+
+    @staticmethod
+    def _encode(value: Any) -> tuple[bytes, int]:
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            return str(value).encode("ascii"), _MEMCACHED_NUMBER
+        return _serialize(value), _MEMCACHED_PICKLED
+
+    def get(this, key: str) -> Any:
+        found = this.client.get(this.prefix + key)
+        if found is None:
+            return None
+        data, flags = found
+        return int(data) if flags == _MEMCACHED_NUMBER else _unserialize(data)
+
+    def put(this, key: str, value: Any, seconds: int | None) -> bool:
+        data, flags = this._encode(value)
+        return this.client.set(this.prefix + key, data, flags, seconds)
+
+    def add(this, key: str, value: Any, seconds: int | None) -> bool:
+        data, flags = this._encode(value)
+        return this.client.add(this.prefix + key, data, flags, seconds)
+
+    def increment(this, key: str, amount: int = 1) -> int:
+        if amount < 0:
+            return this.decrement(key, -amount)
+        fullKey = this.prefix + key
+        while True:
+            counted = this.client.incr(fullKey, amount)
+            if counted is not None:
+                return counted
+            if this.client.add(fullKey, str(amount).encode("ascii"), _MEMCACHED_NUMBER, None):
+                return amount
+
+    def decrement(this, key: str, amount: int = 1) -> int:
+        """Memcached never counts below zero."""
+        if amount < 0:
+            return this.increment(key, -amount)
+        fullKey = this.prefix + key
+        counted = this.client.decr(fullKey, amount)
+        if counted is not None:
+            return counted
+        this.client.add(fullKey, b"0", _MEMCACHED_NUMBER, None)
+        return 0
+
+    def forget(this, key: str) -> bool:
+        return this.client.delete(this.prefix + key)
+
+    def flush(this) -> bool:
+        """Empties the whole server: memcached cannot remove only the keys with a prefix."""
+        this.client.flushAll()
+        return True
+
+    def lock(this, name: str, seconds: int = 0, owner: str | None = None) -> Lock:
+        return _MemcachedLock(this, name, seconds, owner)
+
+
+# DynamoDB -----------------------------------------------------------------------------------------------
+
+_DYNAMODB_FOREVER_SECONDS = 60 * 60 * 24 * 365 * 5
+
+
+class _DynamoDbLock(Lock):
+    def __init__(this, store: "DynamoDbStore", name: str, seconds: int, owner: str | None = None) -> None:
+        super().__init__(name, seconds, owner)
+        this.store = store
+
+    def acquire(this) -> bool:
+        return this.store.add(this.name, this.ownerToken, this.seconds or 86400)
+
+    def release(this) -> bool:
+        if this.isOwnedByCurrentProcess():
+            return this.store.forget(this.name)
+        return False
+
+    def forceRelease(this) -> None:
+        this.store.forget(this.name)
+
+    def currentOwner(this) -> str | None:
+        return this.store.get(this.name)
+
+
+class DynamoDbStore(Store):
+    """An Amazon DynamoDB table. Needs boto3 (pip install "venom-framework[dynamodb]").
+
+        'dynamodb': {'driver': 'dynamodb', 'key': env('AWS_ACCESS_KEY_ID'), 'secret': env('AWS_SECRET_ACCESS_KEY'),
+                     'region': env('AWS_DEFAULT_REGION', 'us-east-1'), 'table': env('DYNAMODB_CACHE_TABLE', 'cache'),
+                     'endpoint': env('DYNAMODB_ENDPOINT')}
+
+    The table needs a string partition key named `key`. Turn on its time-to-live on the
+    `expires_at` attribute and DynamoDB removes old entries by itself.
+    """
+
+    def __init__(this, config: dict[str, Any], client: Any = None) -> None:
+        this.table = str(config.get("table") or "cache")
+        this.prefix = str(config.get("prefix") or "")
+        attributes = config.get("attributes") or {}
+        this.keyAttribute = str(attributes.get("key") or "key")
+        this.valueAttribute = str(attributes.get("value") or "value")
+        this.expirationAttribute = str(attributes.get("expiration") or "expires_at")
+        this.client = client or this._makeClient(config)
+
+    @staticmethod
+    def _makeClient(config: dict[str, Any]) -> Any:
+        try:
+            import boto3
+        except ImportError as missing:
+            raise RuntimeError('The dynamodb cache store needs boto3: pip install "venom-framework[dynamodb]"') from missing
+        options: dict[str, Any] = {"region_name": config.get("region") or "us-east-1"}
+        if config.get("key") and config.get("secret"):
+            options["aws_access_key_id"] = config["key"]
+            options["aws_secret_access_key"] = config["secret"]
+            if config.get("token"):
+                options["aws_session_token"] = config["token"]
+        if config.get("endpoint"):
+            options["endpoint_url"] = config["endpoint"]
+        return boto3.client("dynamodb", **options)
+
+    # Values: a number is stored as a DynamoDB number, so the table itself can count it; anything
+    # else is pickled and stored as text.
+
+    @staticmethod
+    def _isNumber(value: Any) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    def _encode(this, value: Any) -> dict[str, str]:
+        return {"N": str(value)} if this._isNumber(value) else {"S": _encodeText(value)}
+
+    @staticmethod
+    def _decode(attribute: dict[str, Any]) -> Any:
+        if "N" in attribute:
+            number = float(attribute["N"])
+            return int(number) if number.is_integer() else number
+        return _decodeText(attribute["S"])
+
+    def _key(this, key: str) -> dict[str, dict[str, str]]:
+        return {this.keyAttribute: {"S": this.prefix + key}}
+
+    def _expiresAt(this, seconds: int | None) -> str:
+        return str(int(time.time()) + (seconds if seconds is not None else _DYNAMODB_FOREVER_SECONDS))
+
+    def _isExpired(this, item: dict[str, Any]) -> bool:
+        expiry = item.get(this.expirationAttribute)
+        return expiry is not None and int(float(expiry["N"])) <= time.time()
+
+    def get(this, key: str) -> Any:
+        response = this.client.get_item(TableName=this.table, ConsistentRead=True, Key=this._key(key))
+        item = response.get("Item")
+        if not item or this._isExpired(item) or this.valueAttribute not in item:
+            return None
+        return this._decode(item[this.valueAttribute])
+
+    def many(this, keys: list[str]) -> dict[str, Any]:
+        if not keys:
+            return {}
+        found: dict[str, Any] = {key: None for key in keys}
+        wanted = {this.prefix + key: key for key in keys}
+        names = list(wanted)
+        for start in range(0, len(names), 100):         # DynamoDB reads at most 100 items in one call
+            batch = names[start:start + 100]
+            response = this.client.batch_get_item(RequestItems={this.table: {
+                "ConsistentRead": True, "Keys": [{this.keyAttribute: {"S": name}} for name in batch]}})
+            for item in response.get("Responses", {}).get(this.table, []):
+                if not this._isExpired(item) and this.valueAttribute in item:
+                    found[wanted[item[this.keyAttribute]["S"]]] = this._decode(item[this.valueAttribute])
+        return found
+
+    def put(this, key: str, value: Any, seconds: int | None) -> bool:
+        this.client.put_item(TableName=this.table, Item={
+            **this._key(key),
+            this.valueAttribute: this._encode(value),
+            this.expirationAttribute: {"N": this._expiresAt(seconds)},
+        })
+        return True
+
+    def add(this, key: str, value: Any, seconds: int | None) -> bool:
+        """Store only when the key is missing or has expired. One step on the server."""
+        try:
+            this.client.put_item(
+                TableName=this.table,
+                Item={**this._key(key), this.valueAttribute: this._encode(value),
+                      this.expirationAttribute: {"N": this._expiresAt(seconds)}},
+                ConditionExpression="attribute_not_exists(#key) OR #expires_at < :now",
+                ExpressionAttributeNames={"#key": this.keyAttribute, "#expires_at": this.expirationAttribute},
+                ExpressionAttributeValues={":now": {"N": str(int(time.time()))}},
+            )
+            return True
+        except Exception as problem:      # noqa: BLE001 - botocore's ClientError, read by its code
+            if _dynamoErrorCode(problem) == "ConditionalCheckFailedException":
+                return False
+            raise
+
+    def increment(this, key: str, amount: int = 1) -> int:
+        try:
+            response = this.client.update_item(
+                TableName=this.table, Key=this._key(key),
+                ConditionExpression="attribute_exists(#key) AND #expires_at > :now",
+                UpdateExpression="SET #value = #value + :amount",
+                ExpressionAttributeNames={"#key": this.keyAttribute, "#value": this.valueAttribute,
+                                          "#expires_at": this.expirationAttribute},
+                ExpressionAttributeValues={":now": {"N": str(int(time.time()))}, ":amount": {"N": str(amount)}},
+                ReturnValues="UPDATED_NEW",
+            )
+            number = float(response["Attributes"][this.valueAttribute]["N"])
+            return int(number) if number.is_integer() else number      # type: ignore[return-value]
+        except Exception as problem:      # noqa: BLE001
+            if _dynamoErrorCode(problem) != "ConditionalCheckFailedException":
+                raise
+        # Missing or expired: start counting from the amount
+        if this.add(key, amount, None):
+            return amount
+        return this.increment(key, amount)
+
+    def forever(this, key: str, value: Any) -> bool:
+        return this.put(key, value, None)
+
+    def forget(this, key: str) -> bool:
+        this.client.delete_item(TableName=this.table, Key=this._key(key))
+        return True
+
+    def flush(this) -> bool:
+        raise RuntimeError("DynamoDB cannot empty a whole table. Create a new table for the cache instead.")
+
+    def remainingSeconds(this, key: str) -> int | None:
+        response = this.client.get_item(TableName=this.table, ConsistentRead=True, Key=this._key(key))
+        item = response.get("Item")
+        if not item or this.expirationAttribute not in item:
+            return None
+        return max(0, int(float(item[this.expirationAttribute]["N"])) - int(time.time()))
+
+    def lock(this, name: str, seconds: int = 0, owner: str | None = None) -> Lock:
+        return _DynamoDbLock(this, name, seconds, owner)
+
+
+def _dynamoErrorCode(problem: Exception) -> str:
+    response = getattr(problem, "response", None)
+    if isinstance(response, dict):
+        return str(response.get("Error", {}).get("Code") or "")
+    return ""
+
+
 # Null ---------------------------------------------------------------------------------------------------
 
 class NullStore(ArrayStore):
