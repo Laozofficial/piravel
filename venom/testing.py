@@ -1004,6 +1004,14 @@ class TestCase(unittest.TestCase):
         this._saveTestSession(session)
         return this
 
+    def withoutVite(this) -> "TestCase":
+        """@vite writes nothing for the rest of the test, so a page renders without `npm run build`."""
+        from venom.foundation.vite import Vite
+
+        Vite.withoutVite()
+        this.addCleanup(Vite.flush)
+        return this
+
     def withoutMiddleware(this, middleware: Any = None) -> "TestCase":
         """Skip middleware for the requests that follow: all of it, or the given classes or aliases."""
         registry = this.app.middleware
