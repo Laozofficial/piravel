@@ -55,6 +55,12 @@ from venom.support.arr import Arr, collect, data_fill, data_forget, data_get, da
 from venom.support.carbon import Carbon, now, today
 from venom.support.str import Str, Stringable
 from venom.support.number import Number
+from venom.support.sleep import Sleep
+from venom.support.benchmark import Benchmark
+from venom.support.fluent import Fluent, fluent
+from venom.support.uri import Uri
+from venom.support.process import Process, ProcessFailedException, ProcessResult, ProcessTimedOutException
+from venom.support.concurrency import Concurrency
 from venom.translation import Lang, __, trans, trans_choice
 from venom.support.collection import Collection
 from venom.database.raw import DB
@@ -198,6 +204,16 @@ __all__ = [
     "Artisan",
     "Schedule",
     "Http",
+    "Sleep",
+    "Benchmark",
+    "Fluent",
+    "fluent",
+    "Uri",
+    "Process",
+    "ProcessResult",
+    "ProcessFailedException",
+    "ProcessTimedOutException",
+    "Concurrency",
     "JsonResource",
     "ResourceCollection",
     "AnonymousResourceCollection",
