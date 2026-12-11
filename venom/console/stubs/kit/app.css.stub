@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+
+/* Tailwind reads your views to learn which classes you use. */
+@source '../views';

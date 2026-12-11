@@ -90,6 +90,7 @@ def console():
     from venom.console.commands.auth import (
         AuthClearResetsCommand,
         InstallApiCommand,
+        InstallStarterKitCommand,
         KeyGenerateCommand,
         MakeAuthCommand,
         PassportClientCommand,
@@ -105,7 +106,7 @@ def console():
             MakeViewCommand, MakeSeederCommand, RouteListCommand, MigrateCommand, MigrateRollbackCommand,
             MigrateResetCommand, MigrateRefreshCommand, MigrateFreshCommand, MigrateStatusCommand, DbSeedCommand,
             MakeComponentCommand, ViewClearCommand, ViewCacheCommand, KeyGenerateCommand, MakeAuthCommand,
-            InstallApiCommand, PassportInstallCommand, PassportClientCommand, AuthClearResetsCommand,
+            InstallApiCommand, InstallStarterKitCommand, PassportInstallCommand, PassportClientCommand, AuthClearResetsCommand,
             SessionTableCommand, MakeMailCommand, MailPublishCommand, MakeEventCommand, MakeListenerCommand,
             EventListCommand, CacheClearCommand, CacheForgetCommand, CacheTableCommand,
             MakeJobCommand, QueueWorkCommand, QueueListenCommand, QueueTableCommand, QueueFailedTableCommand,

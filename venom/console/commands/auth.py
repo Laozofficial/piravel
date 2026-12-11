@@ -4,6 +4,7 @@ passport:client, auth:clear-resets, session:table."""
 from __future__ import annotations
 
 import base64
+import json
 import re
 import secrets
 from datetime import datetime
@@ -12,7 +13,7 @@ from pathlib import Path
 from venom.console import Command
 from venom.console.commands.make.generator import stubModules, stubPath
 from venom.console.commands.orm import RequiresVenomorm
-from venom.support.paths import PathsError, relativeFor
+from venom.support.paths import PathsError, moduleFor, relativeFor
 from venom.support.project import NotAProject, basePath, bootApplication
 
 
@@ -131,22 +132,14 @@ class MakeAuthCommand(RequiresVenomorm, ProjectCommand):
                  " {--force : Overwrite existing files}")
     description = "Scaffold login, registration and password reset: controllers, views, routes and migrations"
 
+    # Where a user lands after logging in or registering
+    home = "/home"
+
     def handle(this) -> int:
         force = bool(this.option("force"))
         onlyViews = bool(this.option("views"))
         if not onlyViews:
-            models, controllers = this.folderOf("models"), this.folderOf("controllers")
-            this.writeFile(f"{models}/User.py", this.render("auth/User.stub"), force)
-            this.appendExport(models, "User")
-            for className in ("LoginController", "RegisterController", "ForgotPasswordController", "ResetPasswordController"):
-                this.writeFile(f"{controllers}/Auth/{className}.py", this.render(f"auth/{className}.stub"), force)
-                this.appendExport(f"{controllers}/Auth", className)
-            this.writeMigration("create_users_table", "auth/create_users_table.stub")
-            this.writeMigration("create_sessions_table", "auth/create_sessions_table.stub", offsetSeconds=1)
-            this._writeConfig("auth", "auth/config_auth.stub", force)
-            this._writeConfig("hashing", "auth/config_hashing.stub", force)
-            this._writeConfig("session", "auth/config_session.stub", force)
-            this._addRoutes()
+            this.writeBackend(force)
         if not this.option("no-views"):
             for name in ("layouts/guest", "auth/login", "auth/register", "auth/forgot-password", "auth/reset-password", "home"):
                 this.writeFile(f"{this.folderOf('views')}/{name}.fang.html", this.render(f"auth/views/{name.replace('/', '.')}.stub"), force)
@@ -154,6 +147,35 @@ class MakeAuthCommand(RequiresVenomorm, ProjectCommand):
         this.info("Authentication scaffolding generated successfully.")
         this.comment("Next: venom migrate, then open /register.")
         return 0
+
+    def writeBackend(this, force: bool) -> None:
+        """Everything but the pages: the User model, the controllers, migrations, config and routes."""
+        models, controllers = this.folderOf("models"), this.folderOf("controllers")
+        this.writeFile(f"{models}/User.py", this.render("auth/User.stub"), force)
+        this.appendExport(models, "User")
+        for className in ("LoginController", "RegisterController", "ForgotPasswordController", "ResetPasswordController"):
+            controller = this.render(f"auth/{className}.stub").replace("redirectTo = '/home'", f"redirectTo = '{this.home}'")
+            this.writeFile(f"{controllers}/Auth/{className}.py", controller, force)
+            this.appendExport(f"{controllers}/Auth", className)
+        this.writeMigration("create_users_table", "auth/create_users_table.stub")
+        # A project made by `venom new` creates the sessions table in its users migration already
+        if not this.migrationCreates("sessions"):
+            this.writeMigration("create_sessions_table", "auth/create_sessions_table.stub", offsetSeconds=1)
+        this._writeConfig("auth", "auth/config_auth.stub", force)
+        this._writeConfig("hashing", "auth/config_hashing.stub", force)
+        this._writeConfig("session", "auth/config_session.stub", force)
+        this._addRoutes()
+
+    def migrationCreates(this, table: str) -> bool:
+        """True when a migration of this project already creates the table."""
+        folder = this.root() / this.folderOf("migrations")
+        creating = re.compile(r"Schema\.create\(\s*['\"]" + re.escape(table) + r"['\"]|create\s*=\s*['\"]" + re.escape(table) + r"['\"]")
+        return any(creating.search(migration.read_text(encoding="utf-8")) for migration in folder.glob("*.py"))
+
+    def routesBlock(this) -> str:
+        return ("\n# Login, registration and password reset. Controllers live in app/Http/Controllers/Auth.\n"
+                "Auth.routes()\n"
+                "Route.get('/home', lambda: view('home')).middleware('auth').name('home')\n")
 
     def _writeConfig(this, name: str, stub: str, force: bool) -> None:
         path = this.root() / "config" / f"{name}.py"
@@ -166,9 +188,7 @@ class MakeAuthCommand(RequiresVenomorm, ProjectCommand):
         existing = routes.read_text(encoding="utf-8") if routes.exists() else ""
         if "Auth.routes()" in existing:
             return
-        addition = ("\n# Login, registration and password reset. Controllers live in app/Http/Controllers/Auth.\n"
-                    "Auth.routes()\n"
-                    "Route.get('/home', lambda: view('home')).middleware('auth').name('home')\n")
+        addition = this.routesBlock()
         importLine = "from venom import Auth, Route, view\n"
         if "from venom import" in existing:
             existing = re.sub(r"^from venom import ([^\n]+)$",
@@ -179,6 +199,106 @@ class MakeAuthCommand(RequiresVenomorm, ProjectCommand):
             existing = importLine + "\n" + existing
         routes.write_text(existing.rstrip("\n") + "\n" + addition, encoding="utf-8", newline="\n")
         this.info("Added Auth.routes() to routes/web.py")
+
+
+class InstallStarterKitCommand(MakeAuthCommand):
+    signature = "install:starter-kit {--force : Overwrite existing files}"
+    description = "Install the starter kit: login, registration, a dashboard and a profile page, styled with Tailwind"
+
+    home = "/dashboard"
+    views = (
+        "layouts/app", "layouts/guest", "auth/login", "auth/register", "auth/forgot-password", "auth/reset-password",
+        "dashboard", "profile/edit", "components/input-label", "components/text-input", "components/input-error",
+        "components/primary-button", "components/danger-button",
+    )
+    tailwindPackages = {"tailwindcss": "^4.0.0", "@tailwindcss/vite": "^4.0.0"}
+
+    def handle(this) -> int:
+        force = bool(this.option("force"))
+        this.writeBackend(force)
+        controllers = this.folderOf("controllers")
+        this.writeFile(f"{controllers}/ProfileController.py", this.render("kit/ProfileController.stub"), force)
+        this.appendExport(controllers, "ProfileController")
+        for name in this.views:
+            this.writeFile(f"{this.folderOf('views')}/{name}.fang.html",
+                           this.render(f"kit/views/{name.replace('/', '.')}.stub"), force)
+        this.addTailwind()
+        this.newLine()
+        this.info("Starter kit installed.")
+        this.comment("Next: venom migrate, npm install, npm run dev, then open /register.")
+        return 0
+
+    def routesBlock(this) -> str:
+        controllers = moduleFor("controllers", root=this.root())
+        return (
+            f"\nfrom {controllers}.ProfileController import ProfileController  # noqa: E402\n"
+            "\n# Login, registration and password reset. Controllers live in the Auth folder of your controllers.\n"
+            "Auth.routes()\n"
+            "\n# Pages for logged-in users\n"
+            "with Route.middleware('auth').group():\n"
+            "    Route.get('/dashboard', lambda: view('dashboard')).name('dashboard')\n"
+            "    Route.get('/profile', [ProfileController, 'edit']).name('profile.edit')\n"
+            "    Route.patch('/profile', [ProfileController, 'update']).name('profile.update')\n"
+            "    Route.put('/password', [ProfileController, 'updatePassword']).name('password.change')\n"
+            "    Route.delete('/profile', [ProfileController, 'destroy']).name('profile.destroy')\n")
+
+    # Tailwind ------------------------------------------------------------------------------------
+
+    def addTailwind(this) -> None:
+        """Tailwind through Vite: the two packages, the plugin in vite.config.js, the import in app.css."""
+        this.addTailwindPackages()
+        this.addTailwindPlugin()
+        this.addTailwindImport()
+
+    def addTailwindPackages(this) -> None:
+        path = this.root() / "package.json"
+        if not path.exists():
+            path.write_text(this.render("kit/package.json.stub"), encoding="utf-8", newline="\n")
+            this.info("Created package.json")
+        package = json.loads(path.read_text(encoding="utf-8"))
+        wanted = package.setdefault("devDependencies", {})
+        missing = {name: version for name, version in this.tailwindPackages.items()
+                   if name not in wanted and name not in package.get("dependencies", {})}
+        if not missing:
+            return
+        wanted.update(missing)
+        package["devDependencies"] = dict(sorted(wanted.items()))
+        path.write_text(json.dumps(package, indent=4) + "\n", encoding="utf-8", newline="\n")
+        this.info("Added Tailwind to package.json")
+
+    def addTailwindPlugin(this) -> None:
+        path = this.root() / "vite.config.js"
+        if not path.exists():
+            path.write_text(this.render("kit/vite.config.js.stub"), encoding="utf-8", newline="\n")
+            this.info("Created vite.config.js")
+        config = path.read_text(encoding="utf-8")
+        if "@tailwindcss/vite" in config:
+            return
+        importLine = "import { defineConfig } from 'vite'\n"
+        pluginLine = re.search(r"^([ \t]*)venom\(.*\),[ \t]*\n", config, flags=re.MULTILINE)
+        if importLine not in config or pluginLine is None:
+            this.warn("Could not add Tailwind to vite.config.js by itself. Add these two lines:")
+            this.line("    import tailwindcss from '@tailwindcss/vite'")
+            this.line("    plugins: [ ..., tailwindcss() ]")
+            return
+        config = config.replace(importLine, "import tailwindcss from '@tailwindcss/vite'\n" + importLine, 1)
+        config = config.replace(pluginLine.group(0), pluginLine.group(0) + f"{pluginLine.group(1)}tailwindcss(),\n", 1)
+        path.write_text(config, encoding="utf-8", newline="\n")
+        this.info("Added Tailwind to vite.config.js")
+
+    def addTailwindImport(this) -> None:
+        path = this.root() / "resources" / "css" / "app.css"
+        existing = path.read_text(encoding="utf-8") if path.exists() else ""
+        if "tailwindcss" in existing:
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ownStyles = ("\n" + existing.strip() + "\n") if existing.strip() else ""
+        path.write_text(this.render("kit/app.css.stub") + ownStyles, encoding="utf-8", newline="\n")
+        this.info("Added Tailwind to resources/css/app.css")
+        script = this.root() / "resources" / "js" / "app.js"
+        if not script.exists():
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_text("// Your JavaScript.\n", encoding="utf-8", newline="\n")
 
 
 class InstallApiCommand(RequiresVenomorm, ProjectCommand):

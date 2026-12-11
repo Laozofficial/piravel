@@ -63,8 +63,21 @@ class RedirectIfAuthenticated(Middleware):
         auth = currentAuth()
         for guardName in (list(guards) or [None]):
             if auth.guard(guardName or None).check():
-                return redirect(this.redirectTo)
+                return redirect(this.homePath())
         return next(request)
+
+    def homePath(this) -> str:
+        """Where a logged-in user goes instead of a guest page: redirectTo when a subclass sets it,
+        otherwise the route named dashboard or home."""
+        if this.redirectTo != HOME:
+            return this.redirectTo
+        from venom.routing import Route
+
+        for name in ("dashboard", "home"):
+            route = Route.router.byName(name)
+            if route is not None:
+                return route.uri if route.uri.startswith("/") else "/" + route.uri
+        return HOME
 
 
 class EnsureEmailIsVerified(Middleware):

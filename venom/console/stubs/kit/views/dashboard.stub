@@ -1,0 +1,10 @@
+@extends('layouts.app')
+
+@section('title', 'Dashboard')
+@section('header', 'Dashboard')
+
+@section('content')
+    <div class="rounded-lg bg-white p-6 shadow">
+        <p class="text-gray-700">You are logged in, {{ auth().user().name }}.</p>
+    </div>
+@endsection
