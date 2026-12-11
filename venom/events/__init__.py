@@ -468,7 +468,7 @@ def bootEvents(app: Any) -> Dispatcher:
 
 
 def discoverForApplication(app: Any) -> None:
-    discoverListeners(app.path("app", "Listeners"))
+    discoverListeners(app.pathFor("listeners"), app.moduleFor("listeners"))
     registerProviderListeners(getattr(app, "providers", []) or [])
 
 

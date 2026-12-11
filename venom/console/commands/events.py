@@ -11,7 +11,7 @@ class MakeEventCommand(GeneratorCommand):
     signature = "make:event {name : The name of the event} {--force : Overwrite if it exists}"
     description = "Create a new event class"
     type = "Event"
-    folder = ("app", "Events")
+    kind = "events"
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "event.stub", {}) else 1
@@ -26,14 +26,14 @@ class MakeListenerCommand(GeneratorCommand):
     )
     description = "Create a new event listener class"
     type = "Listener"
-    folder = ("app", "Listeners")
+    kind = "listeners"
 
     def handle(this) -> int:
         className = this.qualifyClass(this.argument("name"))
         eventName = (this.option("event") or "").strip()
         if eventName:
             eventClass = eventName.rsplit(".", 1)[-1].rsplit("/", 1)[-1]
-            eventImport = f"from app.Events import {eventClass}\n"
+            eventImport = f"from {this.kindModule('events')} import {eventClass}\n"
             eventHint = f": {eventClass}"
         else:
             eventImport, eventHint = "", ""

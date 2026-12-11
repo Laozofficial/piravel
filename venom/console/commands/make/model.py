@@ -18,7 +18,7 @@ class MakeModelCommand(RequiresVenomorm, GeneratorCommand):
     )
     description = "Create a new model class"
     type = "Model"
-    folder = ("app", "Models")
+    kind = "models"
 
     def handle(this) -> int:
         className = this.qualifyClass(this.argument("name"))

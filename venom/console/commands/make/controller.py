@@ -12,7 +12,7 @@ class MakeControllerCommand(GeneratorCommand):
     )
     description = "Create a new controller class"
     type = "Controller"
-    folder = ("app", "Http", "Controllers")
+    kind = "controllers"
     suffix = "Controller"
 
     def handle(this) -> int:
@@ -29,4 +29,15 @@ class MakeControllerCommand(GeneratorCommand):
             stub = "controller.resource.stub"
         else:
             stub = "controller.plain.stub"
+        this.ensureBaseController()
         return 0 if this.writeClass(className, stub, {"param": param, "viewPrefix": viewPrefix, "viewName": snake(base)}) else 1
+
+    def ensureBaseController(this) -> None:
+        """Every generated controller extends the app's Controller; a folder moved in
+        [tool.venom.paths] gets one the first time a controller is made there."""
+        base = this.kindPath("controllers") / "Controller.py"
+        if base.exists():
+            return
+        base.parent.mkdir(parents=True, exist_ok=True)
+        base.write_text("from venom import Controller as BaseController\n\n\nclass Controller(BaseController):\n    pass\n",
+                        encoding="utf-8", newline="\n")

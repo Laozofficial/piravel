@@ -1,5 +1,5 @@
 from venom import Auth, ctx, public, redirect, view
-from app.Http.Controllers.Controller import Controller
+from {{ controllersModule }}.Controller import Controller
 
 
 class LoginController(Controller):

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from venom.console import Command
 from venom.support.inflection import plural, snake, studly  # noqa: F401  (the make: commands import them from here)
+from venom.support.paths import DEFAULT_PATHS, PathsError, moduleFor, pathFor
 from venom.support.project import NotAProject, basePath
 
 STUBS = Path(__file__).resolve().parent.parent.parent / "stubs"
@@ -21,9 +22,18 @@ def stubPath(stub: str) -> Path:
     return custom if custom.is_file() else STUBS / stub
 
 
+def stubModules(root: Path) -> dict[str, str]:
+    """{{ modelsModule }}, {{ controllersModule }} and the like for every stub: the dotted module of
+    each kind, from [tool.venom.paths], so generated imports follow the app's own layout."""
+    return {f"{kind}Module": moduleFor(kind, root=root) for kind in DEFAULT_PATHS}
+
+
 class GeneratorCommand(Command):
     stub: str = ""
     type: str = "Class"
+    # The kind of class, a key of [tool.venom.paths]: where the file goes. A generator written
+    # before kinds existed may still name a fixed `folder` instead.
+    kind: str = ""
     folder: tuple[str, ...] = ()
     suffix: str = ""
     # Re-export the new class from its package's __init__.py (models, controllers). Tests are not.
@@ -50,12 +60,36 @@ class GeneratorCommand(Command):
         this.subfolders = tuple(parts[:-1])
         return className
 
+    def kindPath(this, kind: str, *parts: str) -> Path:
+        """The folder of a kind of class in this project, from [tool.venom.paths]."""
+        try:
+            return pathFor(kind, *parts, root=this.root())
+        except PathsError as problem:
+            this.fail(str(problem))
+            raise
+
+    def kindModule(this, kind: str, *names: str) -> str:
+        try:
+            return moduleFor(kind, *names, root=this.root())
+        except PathsError as problem:
+            this.fail(str(problem))
+            raise
+
+    def relativePath(this, path: Path) -> str:
+        return path.relative_to(this.root()).as_posix()
+
     def destination(this, className: str) -> Path:
-        return this.root().joinpath(*this.folder, *getattr(this, "subfolders", ())) / f"{className}.py"
+        folder = this.kindPath(this.kind) if this.kind else this.root().joinpath(*this.folder)
+        return folder.joinpath(*getattr(this, "subfolders", ())) / f"{className}.py"
 
     def render(this, stub: str, replacements: dict[str, str]) -> str:
         source = stubPath(stub).read_text(encoding="utf-8")
-        for key, value in replacements.items():
+        try:
+            modules = stubModules(this.root())
+        except PathsError as problem:
+            this.fail(str(problem))
+            raise
+        for key, value in {**modules, **replacements}.items():
             source = re.sub(r"\{\{\s*" + re.escape(key) + r"\s*\}\}", value, source)
         return source
 
@@ -69,7 +103,7 @@ class GeneratorCommand(Command):
         path.write_text(this.render(stub, {"class": className, **replacements}), encoding="utf-8", newline="\n")
         if this.exportClass:
             this._export(path.parent, className)
-        this.info(f"{this.type} [{path.relative_to(this.root()).as_posix()}] created successfully.")
+        this.info(f"{this.type} [{this.relativePath(path)}] created successfully.")
         return path
 
     def _ensurePackage(this, folder: Path) -> None:
@@ -82,7 +116,7 @@ class GeneratorCommand(Command):
             current = current.parent
 
     def _export(this, folder: Path, className: str) -> None:
-        """Re-export the class from the package so `from app.models import Post` works."""
+        """Re-export the class from the package so `from app.Models import Post` works."""
         init = folder / "__init__.py"
         line = f"from .{className} import {className}\n"
         existing = init.read_text(encoding="utf-8") if init.exists() else ""

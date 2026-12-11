@@ -15,7 +15,7 @@ class MakeNotificationCommand(GeneratorCommand):
     )
     description = "Create a new notification class"
     type = "Notification"
-    folder = ("app", "Notifications")
+    kind = "notifications"
 
     def handle(this) -> int:
         className = this.qualifyClass(this.argument("name"))
@@ -31,7 +31,7 @@ class MakeNotificationCommand(GeneratorCommand):
     def _writeMarkdownView(this, view: str) -> None:
         from venom.support.project import basePath
 
-        target = basePath() / "resources" / "views" / (view.replace(".", "/") + ".fang.html")
+        target = this.kindPath("views", *view.split(".")).with_suffix(".fang.html")
         if target.exists():
             this.comment(f"View {target.relative_to(basePath())} already exists.")
             return

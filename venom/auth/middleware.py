@@ -141,7 +141,9 @@ def _importClass(path: str) -> Any:
     import importlib
 
     if "." not in path:
-        for prefix in ("app.Models",):
+        from venom.auth import _kindModule
+
+        for prefix in (_kindModule("models"),):
             try:
                 module = importlib.import_module(f"{prefix}.{path}")
                 return getattr(module, path)

@@ -11,6 +11,20 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.14] - 2026-12-11
+
+### Added
+
+- `[tool.venom.paths]` in `pyproject.toml` moves any kind of class: models, controllers, policies, migrations, seeders, factories, views, listeners, commands, tests and the rest. Every folder keeps Laravel's default until you set it. `venom make:*` writes there, generated imports follow it, and Venom finds the classes there again: policy guessing, the default User model, `Auth.routes()` controllers, listener discovery and `event:cache`, console command discovery, `tinker`, `this.seed()` and the view paths.
+- Stubs get `{{ modelsModule }}`, `{{ controllersModule }}` and a `{{ <kind>Module }}` placeholder for every kind, so a published stub can import from the moved folders too.
+- `app.pathFor(kind)` and `app.moduleFor(kind, *names)` answer where a kind lives, and `venom.support.paths` does the same without an application.
+- `make:controller` writes the base `Controller` when the controllers folder has none yet.
+- A table that cannot work is refused with a clear message: an unknown kind, a folder outside the project, or an imported kind whose folder name is not a Python identifier.
+
+### Changed
+
+- Requires `venom-orm>=0.0.7`, which reads the same table for migrations, seeders, factories and models.
+
 ## [0.0.13] - 2026-12-10
 
 ### Changed

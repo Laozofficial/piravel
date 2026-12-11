@@ -34,12 +34,12 @@ class MakeMigrationCommand(RequiresVenomorm, GeneratorCommand):
         else:
             stub, tableName = "migration.stub", ""
         stamp = datetime.now().strftime("%Y_%m_%d_%H%M%S")
-        folder = this.root() / "database" / "migrations"
+        folder = this.kindPath("migrations")
         folder.mkdir(parents=True, exist_ok=True)
         for existing in folder.glob(f"*_{name}.py"):
             this.fail(f"A migration named {name} already exists: {existing.name}")
         path = folder / f"{stamp}_{name}.py"
         path.write_text(this.render(stub, {"class": studly(name), "table": tableName}),
                         encoding="utf-8", newline="\n")
-        this.info(f"Migration [database/migrations/{path.name}] created successfully.")
+        this.info(f"Migration [{this.relativePath(path)}] created successfully.")
         return 0

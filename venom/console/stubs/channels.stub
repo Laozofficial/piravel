@@ -8,4 +8,4 @@ channel sees it.
 from venom import Broadcast
 
 
-Broadcast.channel('app.Models.User.{id}', lambda user, id: str(user.id) == str(id))
+Broadcast.channel('{{ modelsModule }}.User.{id}', lambda user, id: str(user.id) == str(id))

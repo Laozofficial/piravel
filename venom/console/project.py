@@ -61,14 +61,17 @@ def closureCommands(root: Path) -> list[type]:
 def classCommands(root: Path) -> list[type]:
     from venom.console import Command
 
-    folder = root / "app" / "Console" / "Commands"
+    from venom.support.paths import moduleFor, pathFor
+
+    folder = pathFor("commands", root=root)
+    package = moduleFor("commands", root=root)
     if not folder.is_dir():
         return []
     found: list[type] = []
     for file in sorted(folder.glob("*.py")):
         if file.name.startswith("_"):
             continue
-        module = importlib.import_module(f"app.Console.Commands.{file.stem}")
+        module = importlib.import_module(f"{package}.{file.stem}")
         for _name, candidate in inspect.getmembers(module, inspect.isclass):
             if issubclass(candidate, Command) and candidate is not Command and candidate.__module__ == module.__name__ and getattr(candidate, "signature", ""):
                 found.append(candidate)
