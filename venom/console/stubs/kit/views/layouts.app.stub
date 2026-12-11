@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('title', $appName)</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-gray-100 font-sans text-gray-900 antialiased">
+    <nav class="border-b border-gray-200 bg-white">
+        <div class="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
+            <div class="flex items-center gap-8">
+                <a href="{{ route('dashboard') }}" class="text-lg font-semibold text-indigo-600">{{ $appName }}</a>
+                <a href="{{ route('dashboard') }}" class="text-sm font-medium text-gray-600 hover:text-gray-900">Dashboard</a>
+            </div>
+
+            <div class="flex items-center gap-6">
+                <a href="{{ route('profile.edit') }}" class="text-sm font-medium text-gray-600 hover:text-gray-900">{{ auth().user().name }}</a>
+                <form method="post" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="text-sm font-medium text-gray-600 hover:text-gray-900">Log out</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    @hasSection('header')
+        <header class="bg-white shadow-sm">
+            <div class="mx-auto max-w-5xl px-4 py-6">
+                <h1 class="text-xl font-semibold text-gray-800">@yield('header')</h1>
+            </div>
+        </header>
+    @endif
+
+    <main class="mx-auto max-w-5xl px-4 py-8">
+        @session('status')
+            <p class="mb-6 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">{{ $value }}</p>
+        @endsession
+
+        @yield('content')
+    </main>
+</body>
+</html>

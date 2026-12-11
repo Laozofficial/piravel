@@ -16,12 +16,15 @@ read and patched:
 ### Added
 
 - `@vite(['resources/css/app.css', 'resources/js/app.js'])` writes the page's `<script>` and `<link>` tags for the files Vite builds. While `npm run dev` runs the tags point at the dev server (read from `public/hot`), so a saved file shows at once; after `npm run build` they point at the hashed files in `public/build/manifest.json`, with stylesheets and module preloads for everything an entry imports.
+- `venom install:starter-kit` writes login, registration, password reset, a dashboard and a profile page (name, email, password, delete account), styled with Tailwind through Vite, with five form components. It adds Tailwind to `package.json`, `vite.config.js` and `resources/css/app.css`.
 - The `Vite` object: `Vite.asset()`, `isRunningHot()`, `manifestHash()`, `useBuildDirectory()`, `useHotFile()`, `useManifestFilename()`, `withEntryPoints()`, `useCspNonce()` / `cspNonce()`, `useScriptTagAttributes()`, `useStyleTagAttributes()` and `reactRefresh()` (`@viteReactRefresh`). A missing build or entry raises `ViteError` with the command to run.
 - `this.withoutVite()` in a test makes `@vite` write nothing, so pages render without a build.
 - Fang's `@session`, `@lang`, `@choice`, `@js` and `<x-dynamic-component>` work in every view: the session, the translator and the component folders are connected.
 
 ### Changed
 
+- The `guest` middleware sends a logged-in user to the route named `dashboard`, then `home`, then `/home`.
+- `make:auth` writes no `sessions` migration when a migration of the project creates that table already.
 - Requires `venom-fang>=0.0.5`.
 
 ## [0.0.14] - 2026-12-11
