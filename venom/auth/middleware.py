@@ -94,6 +94,34 @@ class EnsureEmailIsVerified(Middleware):
         return redirect(route.uri if route else "/email/verify")
 
 
+class RequirePassword(Middleware):
+    """password.confirm: ask for the password again before a sensitive page, unless the user
+    typed it within auth.password_timeout seconds (three hours by default).
+
+        Route.get('/billing', ...).middleware('auth', 'password.confirm')
+        password.confirm:route.name,600     another confirm route, another timeout in seconds
+    """
+
+    def handle(this, request: Any, next: Callable[[Any], Any], redirectToRoute: str | None = None,
+               passwordTimeoutSeconds: str | int | None = None) -> Any:
+        import time
+
+        from venom.auth.two_factor import passwordConfirmedAt
+        from venom.support.config import config
+
+        timeout = int(passwordTimeoutSeconds or config("auth.password_timeout") or 10800)
+        if time.time() - passwordConfirmedAt(request) <= timeout:
+            return next(request)
+        if request.expectsJson():
+            raise AuthorizationException("Password confirmation required.", status=423)
+        from venom.routing import Route
+
+        request.session().put("url.intended", request.fullUrl())
+        route = Route.router.byName(redirectToRoute or "password.confirm")
+        uri = route.uri if route else "/confirm-password"
+        return redirect(uri if uri.startswith("/") else "/" + uri)
+
+
 class Authorize(Middleware):
     """can:update,post   the second part names a route parameter (a bound model) or a class."""
 
@@ -173,6 +201,7 @@ ALIASES = {
     "auth.basic": AuthenticateWithBasicAuth,
     "guest": RedirectIfAuthenticated,
     "verified": EnsureEmailIsVerified,
+    "password.confirm": RequirePassword,
     "can": Authorize,
     "abilities": CheckAbilities,
     "ability": CheckForAnyAbility,

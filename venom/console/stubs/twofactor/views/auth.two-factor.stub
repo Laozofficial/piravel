@@ -1,0 +1,48 @@
+@extends('layouts.guest')
+
+@section('title', 'Two-factor authentication')
+
+@section('content')
+  <h1>Two-factor authentication</h1>
+
+  @if ($user->hasEnabledTwoFactorAuthentication())
+    <p>Two-factor authentication is <strong>on</strong>. You are asked for a code from your authenticator app each time you log in.</p>
+
+    @if ($recoveryCodes)
+      <p>Keep these recovery codes somewhere safe. Each one logs you in once if you lose your phone.</p>
+      <pre>@foreach ($recoveryCodes as $recoveryCode){{ $recoveryCode }}
+@endforeach</pre>
+    @endif
+
+    <form method="post" action="/user/two-factor/recovery-codes">
+      @csrf
+      <button type="submit">Make new recovery codes</button>
+    </form>
+    <br>
+    <form method="post" action="/user/two-factor">
+      @csrf
+      @method('delete')
+      <button type="submit">Turn off</button>
+    </form>
+  @elseif ($user->hasPendingTwoFactorAuthentication())
+    <p>Scan this QR code with your authenticator app, then type the six-digit code it shows.</p>
+    @if ($qrCode)
+      <div>{!! $qrCode !!}</div>
+    @endif
+    <p>Or type this key into the app: <code>{{ $secretKey }}</code></p>
+
+    <form method="post" action="/user/two-factor/confirm">
+      @csrf
+      <label for="code">Code</label>
+      <input id="code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus>
+      @error('code')<p class="error">{{ $message }}</p>@enderror
+      <button type="submit">Confirm</button>
+    </form>
+  @else
+    <p>Add a second step to your login: a code from an authenticator app on your phone.</p>
+    <form method="post" action="/user/two-factor">
+      @csrf
+      <button type="submit">Turn on</button>
+    </form>
+  @endif
+@endsection

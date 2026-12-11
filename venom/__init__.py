@@ -56,6 +56,7 @@ from venom.support.carbon import Carbon, now, today
 from venom.support.str import Str, Stringable
 from venom.support.number import Number
 from venom.support.sleep import Sleep
+from venom.auth.two_factor import Totp, TwoFactor, TwoFactorAuthenticatable, markPasswordConfirmed
 from venom.support.benchmark import Benchmark
 from venom.support.fluent import Fluent, fluent
 from venom.support.uri import Uri
@@ -205,6 +206,10 @@ __all__ = [
     "Schedule",
     "Http",
     "Sleep",
+    "Totp",
+    "TwoFactor",
+    "TwoFactorAuthenticatable",
+    "markPasswordConfirmed",
     "Benchmark",
     "Fluent",
     "fluent",

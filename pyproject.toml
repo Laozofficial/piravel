@@ -39,6 +39,8 @@ all = ["venom-orm[all]>=0.0.7,<0.1"]
 # Optional drivers, loaded only when configured: the SQS queue and the SFTP disk.
 sqs = ["boto3>=1.26"]
 sftp = ["paramiko>=3"]
+# The QR code on the two-factor settings page
+two-factor = ["segno>=1.5"]
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27", "venom-orm>=0.0.7,<0.1"]
 
 [project.entry-points."venom.commands"]
@@ -64,6 +66,7 @@ serve = "venom.console.commands.serve:ServeCommand"
 "key:generate" = "venom.console.commands.auth:KeyGenerateCommand"
 "make:auth" = "venom.console.commands.auth:MakeAuthCommand"
 "install:starter-kit" = "venom.console.commands.auth:InstallStarterKitCommand"
+"install:two-factor" = "venom.console.commands.auth:InstallTwoFactorCommand"
 "install:api" = "venom.console.commands.auth:InstallApiCommand"
 "passport:install" = "venom.console.commands.auth:PassportInstallCommand"
 "passport:client" = "venom.console.commands.auth:PassportClientCommand"

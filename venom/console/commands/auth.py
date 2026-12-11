@@ -7,7 +7,7 @@ import base64
 import json
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from venom.console import Command
@@ -55,15 +55,26 @@ class ProjectCommand(Command):
         this.info(f"Created {relativePath}")
         return True
 
-    def writeMigration(this, name: str, stub: str, replacements: dict[str, str] | None = None, offsetSeconds: int = 0) -> bool:
+    def writeMigration(this, name: str, stub: str, replacements: dict[str, str] | None = None, offsetSeconds: int = 0,
+                       afterExisting: bool = False) -> bool:
         folder = this.root() / this.folderOf("migrations")
         folder.mkdir(parents=True, exist_ok=True)
         if list(folder.glob(f"*_{name}.py")):
             this.comment(f"Skipped migration {name} (already exists).")
             return False
-        stamp = datetime.now().strftime("%Y_%m_%d_%H%M%S")
-        if offsetSeconds:
-            stamp = stamp[:-2] + f"{(int(stamp[-2:]) + offsetSeconds) % 60:02d}"
+        moment = datetime.now() + timedelta(seconds=offsetSeconds)
+        if afterExisting:
+            # A migration that changes a table must sort after the one that creates it, also when
+            # both were written within the same second
+            written = []
+            for existing in folder.glob("*.py"):
+                try:
+                    written.append(datetime.strptime(existing.name[:17], "%Y_%m_%d_%H%M%S"))
+                except ValueError:
+                    continue
+            if written and max(written) >= moment.replace(microsecond=0):
+                moment = max(written) + timedelta(seconds=1)
+        stamp = moment.strftime("%Y_%m_%d_%H%M%S")
         path = folder / f"{stamp}_{name}.py"
         path.write_text(this.render(stub, {"class": _studly(name), **(replacements or {})}), encoding="utf-8", newline="\n")
         this.info(f"Created {path.relative_to(this.root()).as_posix()}")
@@ -299,6 +310,107 @@ class InstallStarterKitCommand(MakeAuthCommand):
         if not script.exists():
             script.parent.mkdir(parents=True, exist_ok=True)
             script.write_text("// Your JavaScript.\n", encoding="utf-8", newline="\n")
+
+
+class InstallTwoFactorCommand(RequiresVenomorm, ProjectCommand):
+    signature = "install:two-factor {--force : Overwrite existing files}"
+    description = "Add two-factor authentication and password confirmation to an app that has login"
+
+    def handle(this) -> int:
+        force = bool(this.option("force"))
+        controllers, views = this.folderOf("controllers"), this.folderOf("views")
+        home = this.homePath()
+        for className in ("ConfirmPasswordController", "TwoFactorChallengeController", "TwoFactorController"):
+            this.writeFile(f"{controllers}/Auth/{className}.py",
+                           this.render(f"twofactor/{className}.stub", {"home": home}), force)
+            this.appendExport(f"{controllers}/Auth", className)
+        this.writeMigration("add_two_factor_columns_to_users_table",
+                            "twofactor/add_two_factor_columns_to_users_table.stub", afterExisting=True)
+        # The starter kit's pages are built from its Tailwind components; make:auth's are plain
+        usesKit = (this.root() / views / "components" / "text-input.fang.html").exists()
+        pages = "kit" if usesKit else "views"
+        for name in ("confirm-password", "two-factor-challenge", "two-factor"):
+            this.writeFile(f"{views}/auth/{name}.fang.html", this.render(f"twofactor/{pages}/auth.{name}.stub"), force)
+        manualSteps = [step for step in (this.addMixinToUser(), this.addChallengeToLogin()) if step]
+        this.addRoutes()
+        this.newLine()
+        this.info("Two-factor authentication installed.")
+        for step in manualSteps:
+            this.warn(step)
+        this.comment("Next: venom migrate, then open /user/two-factor while logged in.")
+        this.comment("For a QR code on that page: pip install segno. Without it the page shows the key to type.")
+        return 0
+
+    def homePath(this) -> str:
+        """Where the app sends a user after login: /dashboard with the starter kit, else /home."""
+        routes = this.root() / "routes" / "web.py"
+        existing = routes.read_text(encoding="utf-8") if routes.exists() else ""
+        return "/dashboard" if re.search(r"\.name\(\s*['\"]dashboard['\"]\s*\)", existing) else "/home"
+
+    def addMixinToUser(this) -> str | None:
+        """Add TwoFactorAuthenticatable to the User model. Returns what to do by hand when it cannot."""
+        byHand = "Add TwoFactorAuthenticatable (from venom) to your User model's parent classes."
+        path = this.root() / this.folderOf("models") / "User.py"
+        if not path.exists():
+            return byHand
+        source = path.read_text(encoding="utf-8")
+        if "TwoFactorAuthenticatable" in source:
+            return None
+        classLine = re.search(r"^class User\(([^)]*)\):", source, flags=re.MULTILINE)
+        importLine = re.search(r"^from venom import ([^\n(]+)$", source, flags=re.MULTILINE)
+        if classLine is None or importLine is None:
+            return byHand
+        names = sorted({name.strip() for name in importLine.group(1).split(",")} | {"TwoFactorAuthenticatable"})
+        source = source.replace(importLine.group(0), "from venom import " + ", ".join(names), 1)
+        source = source.replace(classLine.group(0), f"class User({classLine.group(1)}, TwoFactorAuthenticatable):", 1)
+        path.write_text(source, encoding="utf-8", newline="\n")
+        this.info("Added TwoFactorAuthenticatable to the User model")
+        return None
+
+    def addChallengeToLogin(this) -> str | None:
+        """Make the LoginController ask for the code. Returns what to do by hand when it cannot."""
+        byHand = ("In your login action, before Auth.attempt(...), add:\n"
+                  "        if TwoFactor.required(credentials):\n"
+                  "            return TwoFactor.challenge(request, remember=request.boolean('remember'))")
+        path = this.root() / this.folderOf("controllers") / "Auth" / "LoginController.py"
+        if not path.exists():
+            return byHand
+        source = path.read_text(encoding="utf-8")
+        if "TwoFactor" in source:
+            return None
+        attempt = re.search(r"^([ \t]*)if Auth\.attempt\(credentials, remember=request\.boolean\('remember'\)\):\n",
+                            source, flags=re.MULTILINE)
+        importLine = re.search(r"^from venom import ([^\n(]+)$", source, flags=re.MULTILINE)
+        if attempt is None or importLine is None:
+            return byHand
+        indent = attempt.group(1)
+        challenge = (f"{indent}if TwoFactor.required(credentials):\n"
+                     f"{indent}    return TwoFactor.challenge(request, remember=request.boolean('remember'))\n")
+        names = sorted({name.strip() for name in importLine.group(1).split(",")} | {"TwoFactor"})
+        source = source.replace(importLine.group(0), "from venom import " + ", ".join(names), 1)
+        source = source.replace(attempt.group(0), challenge + attempt.group(0), 1)
+        path.write_text(source, encoding="utf-8", newline="\n")
+        this.info("Added the two-factor step to the LoginController")
+        return None
+
+    def addRoutes(this) -> None:
+        routes = this.root() / "routes" / "web.py"
+        existing = routes.read_text(encoding="utf-8") if routes.exists() else ""
+        if "Auth.twoFactorRoutes()" in existing:
+            return
+        if re.search(r"^from venom import ([^\n(]+)$", existing, flags=re.MULTILINE):
+            existing = re.sub(r"^from venom import ([^\n(]+)$",
+                              lambda match: "from venom import " + ", ".join(sorted(
+                                  {name.strip() for name in match.group(1).split(",")} | {"Auth"})),
+                              existing, count=1, flags=re.MULTILINE)
+        else:
+            existing = "from venom import Auth\n\n" + existing
+        addition = ("\n# Password confirmation, and two-factor authentication\n"
+                    "Auth.confirmPasswordRoutes()\n"
+                    "Auth.twoFactorRoutes()\n")
+        routes.parent.mkdir(parents=True, exist_ok=True)
+        routes.write_text(existing.rstrip("\n") + "\n" + addition, encoding="utf-8", newline="\n")
+        this.info("Added the two-factor routes to routes/web.py")
 
 
 class InstallApiCommand(RequiresVenomorm, ProjectCommand):

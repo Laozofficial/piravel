@@ -1,0 +1,49 @@
+from venom import ctx, public, redirect, view
+from {{ controllersModule }}.Controller import Controller
+
+
+class TwoFactorController(Controller):
+    """The settings page where a user turns two-factor authentication on and off."""
+
+    @public
+    def show(this, request: ctx.Request):
+        user = request.user()
+        qrCode = None
+        if user.hasPendingTwoFactorAuthentication():
+            try:
+                qrCode = user.twoFactorQrCodeSvg()
+            except RuntimeError:
+                qrCode = None       # the segno package is not installed: the page shows the key to type
+        return view('auth.two-factor', {
+            'user': user,
+            'qrCode': qrCode,
+            'secretKey': user.twoFactorSecret() if user.hasPendingTwoFactorAuthentication() else None,
+            'recoveryCodes': user.recoveryCodes() if request.session().get('two_factor_show_codes') else [],
+        })
+
+    @public
+    def store(this, request: ctx.Request):
+        request.user().enableTwoFactorAuthentication()
+        return redirect().route('two-factor.settings')
+
+    @public
+    def confirm(this, request: ctx.Request):
+        if not request.user().confirmTwoFactorAuthentication(request.input('code')):
+            return redirect().route('two-factor.settings').withErrors({'code': 'That code is not valid.'})
+        return redirect().route('two-factor.settings').with_({
+            'status': 'Two-factor authentication is on.',
+            'two_factor_show_codes': True,
+        })
+
+    @public
+    def regenerate(this, request: ctx.Request):
+        request.user().generateNewRecoveryCodes()
+        return redirect().route('two-factor.settings').with_({
+            'status': 'New recovery codes were made. The old ones no longer work.',
+            'two_factor_show_codes': True,
+        })
+
+    @public
+    def destroy(this, request: ctx.Request):
+        request.user().disableTwoFactorAuthentication()
+        return redirect().route('two-factor.settings').with_('status', 'Two-factor authentication is off.')

@@ -1,0 +1,13 @@
+from venomorm import Migration, Schema
+
+
+class {{ class }}(Migration):
+    def up(this):
+        with Schema.table('users') as table:
+            table.text('two_factor_secret').nullable()
+            table.text('two_factor_recovery_codes').nullable()
+            table.timestamp('two_factor_confirmed_at').nullable()
+
+    def down(this):
+        with Schema.table('users') as table:
+            table.dropColumn(['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'])

@@ -158,7 +158,8 @@ class Auth(BaseAuth):
         def guard(cls, name: str | None = None) -> TypedAuthScope: ...
 
     @classmethod
-    def routes(cls, register: bool = True, reset: bool = True, verify: bool = False, logout: bool = True) -> None:
+    def routes(cls, register: bool = True, reset: bool = True, verify: bool = False, logout: bool = True,
+               confirm: bool = False, twoFactor: bool = False) -> None:
         from venom.routing import Route
 
         controllers = _kindModule("controllers") + ".Auth"
@@ -174,10 +175,40 @@ class Auth(BaseAuth):
             Route.post("/forgot-password", f"{controllers}.ForgotPasswordController@sendResetLinkEmail").name("password.email").middleware("guest")
             Route.get("/reset-password/{token}", f"{controllers}.ResetPasswordController@showResetForm").name("password.reset").middleware("guest")
             Route.post("/reset-password", f"{controllers}.ResetPasswordController@reset").name("password.update").middleware("guest")
+        if confirm:
+            cls.confirmPasswordRoutes()
+        if twoFactor:
+            cls.twoFactorRoutes()
         if verify:
             Route.get("/email/verify", f"{controllers}.VerificationController@show").name("verification.notice").middleware("auth")
             Route.get("/email/verify/{id}/{hash}", f"{controllers}.VerificationController@verify").name("verification.verify").middleware("auth")
             Route.post("/email/verification-notification", f"{controllers}.VerificationController@resend").name("verification.send").middleware("auth")
+
+
+    @classmethod
+    def confirmPasswordRoutes(cls) -> None:
+        """The page that asks for the password again, for the password.confirm middleware."""
+        from venom.routing import Route
+
+        controller = _kindModule("controllers") + ".Auth.ConfirmPasswordController"
+        Route.get("/confirm-password", f"{controller}@show").name("password.confirm").middleware("auth")
+        Route.post("/confirm-password", f"{controller}@store").middleware("auth", "throttle:6,1")
+
+    @classmethod
+    def twoFactorRoutes(cls) -> None:
+        """The code form at login, and the settings page where a user turns two-factor on and off."""
+        from venom.routing import Route
+
+        controllers = _kindModule("controllers") + ".Auth"
+        challenge = f"{controllers}.TwoFactorChallengeController"
+        settings = f"{controllers}.TwoFactorController"
+        Route.get("/two-factor-challenge", f"{challenge}@show").name("two-factor.login").middleware("guest")
+        Route.post("/two-factor-challenge", f"{challenge}@store").middleware("guest", "throttle:5,1")
+        Route.get("/user/two-factor", f"{settings}@show").name("two-factor.settings").middleware("auth")
+        Route.post("/user/two-factor", f"{settings}@store").name("two-factor.enable").middleware("auth", "password.confirm")
+        Route.post("/user/two-factor/confirm", f"{settings}@confirm").name("two-factor.confirm").middleware("auth")
+        Route.post("/user/two-factor/recovery-codes", f"{settings}@regenerate").name("two-factor.recovery-codes").middleware("auth", "password.confirm")
+        Route.delete("/user/two-factor", f"{settings}@destroy").name("two-factor.disable").middleware("auth", "password.confirm")
 
 
 __all__ = ["Auth", "bootAuth", "currentAuth", "defaultConfig", "guessPolicy", "importModel"]
