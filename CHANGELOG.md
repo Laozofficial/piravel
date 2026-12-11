@@ -11,6 +11,19 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.15] - 2026-12-11
+
+### Added
+
+- `@vite(['resources/css/app.css', 'resources/js/app.js'])` writes the page's `<script>` and `<link>` tags for the files Vite builds. While `npm run dev` runs the tags point at the dev server (read from `public/hot`), so a saved file shows at once; after `npm run build` they point at the hashed files in `public/build/manifest.json`, with stylesheets and module preloads for everything an entry imports.
+- The `Vite` object: `Vite.asset()`, `isRunningHot()`, `manifestHash()`, `useBuildDirectory()`, `useHotFile()`, `useManifestFilename()`, `withEntryPoints()`, `useCspNonce()` / `cspNonce()`, `useScriptTagAttributes()`, `useStyleTagAttributes()` and `reactRefresh()` (`@viteReactRefresh`). A missing build or entry raises `ViteError` with the command to run.
+- `this.withoutVite()` in a test makes `@vite` write nothing, so pages render without a build.
+- Fang's `@session`, `@lang`, `@choice`, `@js` and `<x-dynamic-component>` work in every view: the session, the translator and the component folders are connected.
+
+### Changed
+
+- Requires `venom-fang>=0.0.5`.
+
 ## [0.0.14] - 2026-12-11
 
 ### Added
@@ -175,7 +188,9 @@ read and patched:
 
 The first release. The framework. `response().view(name, data, status)` renders the view with any status.
 
-[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.13...0.x
+[Unreleased]: https://github.com/Laozofficial/venom/compare/v0.0.15...0.x
+[0.0.15]: https://github.com/Laozofficial/venom/compare/v0.0.14...v0.0.15
+[0.0.14]: https://github.com/Laozofficial/venom/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/Laozofficial/venom/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/Laozofficial/venom/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/Laozofficial/venom/compare/v0.0.10...v0.0.11

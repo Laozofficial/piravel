@@ -26,6 +26,11 @@ Fang.errors = lambda: _errorsFromContext()
 Fang.csrfToken = lambda: _tokenFromContext()
 Fang.authCheck = lambda *guard: _userFromContext() is not None
 Fang.gateCheck = lambda method, abilities, arguments: _gateCheck(method, abilities, arguments)
+Fang.sessionValue = lambda key: _sessionValue(key)
+Fang.translate = lambda key, replace=None, locale=None: _translate(key, replace, locale)
+Fang.translateChoice = lambda key, number, replace=None, locale=None: _translateChoice(key, number, replace, locale)
+Fang.vite = lambda entryPoints=None, buildDirectory=None: _vite()(entryPoints, buildDirectory)
+Fang.viteReactRefresh = lambda: _vite().reactRefresh()
 
 
 def _gateCheck(method: str, abilities: Any, arguments: list) -> bool:
@@ -33,6 +38,31 @@ def _gateCheck(method: str, abilities: Any, arguments: list) -> bool:
     from venom_auth import Gate
 
     return bool(getattr(Gate, method)(abilities, arguments))
+
+
+def _sessionValue(key: str) -> Any:
+    """@session('status'): the value the session holds, None when it has none."""
+    current = _context()
+    session = current.get("session") if current is not None else None
+    return session.get(key) if session is not None else None
+
+
+def _translate(key: str, replace: dict[str, Any] | None, locale: str | None) -> Any:
+    from venom.translation import __
+
+    return __(key, replace or {}, locale)
+
+
+def _translateChoice(key: str, number: Any, replace: dict[str, Any] | None, locale: str | None) -> Any:
+    from venom.translation import trans_choice
+
+    return trans_choice(key, number, replace or {}, locale)
+
+
+def _vite() -> Any:
+    from venom.foundation.vite import Vite
+
+    return Vite
 
 
 def _shareHelpers() -> None:
@@ -46,6 +76,8 @@ def _shareHelpers() -> None:
     from venom.translation import __, trans, trans_choice
 
     Fang.share({"__": __, "trans": trans, "trans_choice": trans_choice})
+    # {{ Vite.asset('resources/images/logo.png') }} in any view, as Laravel's Vite::asset()
+    Fang.share("Vite", _vite())
 
 
 _shareHelpers()

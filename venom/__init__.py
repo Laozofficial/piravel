@@ -130,6 +130,7 @@ from venom.support.helpers import (
     url,
 )
 from venom.view import Fang, View, view
+from venom.foundation.vite import Vite, ViteError
 
 # HTTP, routing, maintenance mode and error handling parity (one block, for easy merges)
 from venom.foundation.exceptions import Exceptions, Lottery
@@ -181,7 +182,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module 'venom' has no attribute {name!r}")
 
 
-__version__ = "0.0.14"
+__version__ = "0.0.15"
 
 __all__ = [
     "FormRequest", "ImplicitRule", "MessageBag", "Password", "Rule", "UploadedFile", "ValidationException",
@@ -225,6 +226,8 @@ __all__ = [
     "AuthenticationException",
     "AuthorizationException",
     "Fang",
+    "Vite",
+    "ViteError",
     "Collection",
     "Command",
     "Context",
