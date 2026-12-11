@@ -16,7 +16,7 @@ class MakeObserverCommand(GeneratorCommand):
     )
     description = "Create a new model observer class"
     type = "Observer"
-    folder = ("app", "Observers")
+    kind = "observers"
 
     def handle(this) -> int:
         className = this.qualifyClass(this.argument("name"))
@@ -25,7 +25,7 @@ class MakeObserverCommand(GeneratorCommand):
             return 0 if this.writeClass(className, "observer.plain.stub", {}) else 1
         replacements = {
             "model": model,
-            "modelImport": f"from app.Models import {model}\n",
+            "modelImport": f"from {this.kindModule('models')} import {model}\n",
             "modelVariable": snake(model) or "model",
             "modelHint": f": {model}",
         }
@@ -43,7 +43,7 @@ class MakeRuleCommand(GeneratorCommand):
     )
     description = "Create a new validation rule"
     type = "Rule"
-    folder = ("app", "Rules")
+    kind = "rules"
 
     def handle(this) -> int:
         implicit = "    implicit = True\n\n" if this.option("implicit") else ""
@@ -54,7 +54,7 @@ class MakeProviderCommand(GeneratorCommand):
     signature = "make:provider {name : The name of the provider} {--force : Overwrite if it exists}"
     description = "Create a new service provider class"
     type = "Provider"
-    folder = ("app", "Providers")
+    kind = "providers"
     exportClass = False
 
     def handle(this) -> int:
@@ -62,7 +62,7 @@ class MakeProviderCommand(GeneratorCommand):
         path = this.writeClass(className, "provider.stub", {})
         if path is None:
             return 1
-        dotted = ".".join(("app", "Providers", *getattr(this, "subfolders", ()), className))
+        dotted = this.kindModule("providers", *getattr(this, "subfolders", ()), className)
         if this.registerProvider(dotted):
             this.info(f"Provider [{dotted}] added to bootstrap/providers.py.")
         return 0
@@ -92,7 +92,7 @@ class MakeChannelCommand(GeneratorCommand):
     signature = "make:channel {name : The name of the channel} {--force : Overwrite if it exists}"
     description = "Create a new broadcast channel class"
     type = "Channel"
-    folder = ("app", "Broadcasting")
+    kind = "channels"
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "channel.stub", {}) else 1
@@ -107,7 +107,7 @@ class MakeExceptionCommand(GeneratorCommand):
     )
     description = "Create a new custom exception class"
     type = "Exception"
-    folder = ("app", "Exceptions")
+    kind = "exceptions"
 
     def handle(this) -> int:
         methods = []
@@ -128,7 +128,7 @@ class MakeEnumCommand(GeneratorCommand):
     )
     description = "Create a new enum"
     type = "Enum"
-    folder = ("app", "Enums")
+    kind = "enums"
 
     def handle(this) -> int:
         base = "str, Enum" if this.option("string") else ("int, Enum" if this.option("int") else "Enum")
@@ -139,7 +139,7 @@ class MakeInterfaceCommand(GeneratorCommand):
     signature = "make:interface {name : The name of the interface} {--force : Overwrite if it exists}"
     description = "Create a new interface (a typing Protocol)"
     type = "Interface"
-    folder = ("app", "Contracts")
+    kind = "interfaces"
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "interface.stub", {}) else 1
@@ -149,7 +149,7 @@ class MakeClassCommand(GeneratorCommand):
     signature = "make:class {name : The name of the class} {--force : Overwrite if it exists}"
     description = "Create a new class"
     type = "Class"
-    folder = ("app",)
+    kind = "classes"
     exportClass = False
 
     def handle(this) -> int:
@@ -160,7 +160,7 @@ class MakeTraitCommand(GeneratorCommand):
     signature = "make:trait {name : The name of the trait} {--force : Overwrite if it exists}"
     description = "Create a new trait (a mixin class)"
     type = "Trait"
-    folder = ("app", "Concerns")
+    kind = "traits"
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "trait.stub", {}) else 1
@@ -170,7 +170,7 @@ class MakeScopeCommand(GeneratorCommand):
     signature = "make:scope {name : The name of the scope} {--force : Overwrite if it exists}"
     description = "Create a new query scope class"
     type = "Scope"
-    folder = ("app", "Models", "Scopes")
+    kind = "scopes"
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "scope.stub", {}) else 1
@@ -181,7 +181,7 @@ class MakeCastCommand(GeneratorCommand):
                  "{--force : Overwrite if it exists}")
     description = "Create a new custom VenomORM cast class"
     type = "Cast"
-    folder = ("app", "Casts")
+    kind = "casts"
 
     def handle(this) -> int:
         stub = "cast.inbound.stub" if this.option("inbound") else "cast.stub"

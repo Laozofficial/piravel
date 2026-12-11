@@ -10,8 +10,9 @@ from datetime import datetime
 from pathlib import Path
 
 from venom.console import Command
-from venom.console.commands.make.generator import stubPath
+from venom.console.commands.make.generator import stubModules, stubPath
 from venom.console.commands.orm import RequiresVenomorm
+from venom.support.paths import PathsError, relativeFor
 from venom.support.project import NotAProject, basePath, bootApplication
 
 
@@ -23,9 +24,22 @@ class ProjectCommand(Command):
             this.fail(str(error))
             raise
 
+    def folderOf(this, kind: str) -> str:
+        """Where this project keeps a kind of class, relative to its root: [tool.venom.paths]."""
+        try:
+            return relativeFor(kind, root=this.root())
+        except PathsError as problem:
+            this.fail(str(problem))
+            raise
+
     def render(this, stub: str, replacements: dict[str, str] | None = None) -> str:
         source = stubPath(stub).read_text(encoding="utf-8")
-        for key, value in (replacements or {}).items():
+        try:
+            modules = stubModules(this.root())
+        except PathsError as problem:
+            this.fail(str(problem))
+            raise
+        for key, value in {**modules, **(replacements or {})}.items():
             source = re.sub(r"\{\{\s*" + re.escape(key) + r"\s*\}\}", value, source)
         return source
 
@@ -41,7 +55,7 @@ class ProjectCommand(Command):
         return True
 
     def writeMigration(this, name: str, stub: str, replacements: dict[str, str] | None = None, offsetSeconds: int = 0) -> bool:
-        folder = this.root() / "database" / "migrations"
+        folder = this.root() / this.folderOf("migrations")
         folder.mkdir(parents=True, exist_ok=True)
         if list(folder.glob(f"*_{name}.py")):
             this.comment(f"Skipped migration {name} (already exists).")
@@ -51,7 +65,7 @@ class ProjectCommand(Command):
             stamp = stamp[:-2] + f"{(int(stamp[-2:]) + offsetSeconds) % 60:02d}"
         path = folder / f"{stamp}_{name}.py"
         path.write_text(this.render(stub, {"class": _studly(name), **(replacements or {})}), encoding="utf-8", newline="\n")
-        this.info(f"Created database/migrations/{path.name}")
+        this.info(f"Created {path.relative_to(this.root()).as_posix()}")
         return True
 
     def _ensurePackage(this, folder: Path) -> None:
@@ -59,10 +73,19 @@ class ProjectCommand(Command):
         current = folder
         while current != root and root in current.parents:
             init = current / "__init__.py"
-            if not init.exists() and current.name not in ("views", "migrations", "css", "js") and "resources" not in current.parts \
-                    and "database" not in current.parts:
+            if not init.exists() and not this._holdsFilesOnly(current):
                 init.write_text("", encoding="utf-8")
             current = current.parent
+
+    def _holdsFilesOnly(this, folder: Path) -> bool:
+        """Folders read as files (views, migrations, assets) never get an __init__.py."""
+        root = this.root()
+        for kind in ("views", "migrations", "schema"):
+            kindFolder = root / this.folderOf(kind)
+            if folder == kindFolder or kindFolder in folder.parents:
+                return True
+        parts = folder.relative_to(root).parts
+        return folder.name in ("css", "js") or "resources" in parts
 
     def appendExport(this, packageFolder: str, className: str) -> None:
         init = this.root() / packageFolder / "__init__.py"
@@ -112,11 +135,12 @@ class MakeAuthCommand(RequiresVenomorm, ProjectCommand):
         force = bool(this.option("force"))
         onlyViews = bool(this.option("views"))
         if not onlyViews:
-            this.writeFile("app/Models/User.py", this.render("auth/User.stub"), force)
-            this.appendExport("app/Models", "User")
+            models, controllers = this.folderOf("models"), this.folderOf("controllers")
+            this.writeFile(f"{models}/User.py", this.render("auth/User.stub"), force)
+            this.appendExport(models, "User")
             for className in ("LoginController", "RegisterController", "ForgotPasswordController", "ResetPasswordController"):
-                this.writeFile(f"app/Http/Controllers/Auth/{className}.py", this.render(f"auth/{className}.stub"), force)
-                this.appendExport("app/Http/Controllers/Auth", className)
+                this.writeFile(f"{controllers}/Auth/{className}.py", this.render(f"auth/{className}.stub"), force)
+                this.appendExport(f"{controllers}/Auth", className)
             this.writeMigration("create_users_table", "auth/create_users_table.stub")
             this.writeMigration("create_sessions_table", "auth/create_sessions_table.stub", offsetSeconds=1)
             this._writeConfig("auth", "auth/config_auth.stub", force)
@@ -125,7 +149,7 @@ class MakeAuthCommand(RequiresVenomorm, ProjectCommand):
             this._addRoutes()
         if not this.option("no-views"):
             for name in ("layouts/guest", "auth/login", "auth/register", "auth/forgot-password", "auth/reset-password", "home"):
-                this.writeFile(f"resources/views/{name}.fang.html", this.render(f"auth/views/{name.replace('/', '.')}.stub"), force)
+                this.writeFile(f"{this.folderOf('views')}/{name}.fang.html", this.render(f"auth/views/{name.replace('/', '.')}.stub"), force)
         this.newLine()
         this.info("Authentication scaffolding generated successfully.")
         this.comment("Next: venom migrate, then open /register.")

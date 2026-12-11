@@ -737,7 +737,7 @@ class TestCase(unittest.TestCase):
         for seeder in (seeders if isinstance(seeders, (list, tuple)) else [seeders or "DatabaseSeeder"]):
             if isinstance(seeder, str):
                 className = seeder.rsplit(".", 1)[-1]
-                module = importlib.import_module(seeder if "." in seeder else f"database.seeders.{seeder}")
+                module = importlib.import_module(seeder if "." in seeder else this.app.moduleFor("seeders", seeder))
                 seeder = getattr(module, className)
             instance = seeder() if isinstance(seeder, type) else seeder
             # Calling the seeder (not .run()) honours WithoutModelEvents, as db:seed does

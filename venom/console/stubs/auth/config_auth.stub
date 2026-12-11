@@ -16,7 +16,7 @@ config = {
 
     # Providers find users and check their passwords. Drivers: model, array.
     'providers': {
-        'users': {'driver': 'model', 'model': env('AUTH_MODEL', 'app.Models.User')},
+        'users': {'driver': 'model', 'model': env('AUTH_MODEL', '{{ modelsModule }}.User')},
     },
 
     # Password reset tokens: where they live, how long they last (minutes), how often one

@@ -19,7 +19,7 @@ class MakeJobCommand(GeneratorCommand):
                  " {--batched : The job can run in a batch} {--force : Overwrite if it exists}")
     description = "Create a new job class"
     type = "Job"
-    folder = ("app", "Jobs")
+    kind = "jobs"
 
     def handle(this) -> int:
         stub = "job.sync.stub" if this.option("sync") else ("job.batched.stub" if this.option("batched") else "job.stub")

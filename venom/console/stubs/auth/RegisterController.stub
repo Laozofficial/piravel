@@ -1,6 +1,6 @@
 from venom import Auth, Hash, ctx, public, redirect, view
-from app.Http.Controllers.Controller import Controller
-from app.Models import User
+from {{ controllersModule }}.Controller import Controller
+from {{ modelsModule }} import User
 
 
 class RegisterController(Controller):

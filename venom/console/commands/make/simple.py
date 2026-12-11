@@ -1,5 +1,7 @@
 """Generators that are one stub and one folder."""
 
+from pathlib import Path
+
 from venom.console.commands.make.generator import GeneratorCommand, snake
 from venom.console.commands.orm import RequiresVenomorm
 
@@ -8,7 +10,7 @@ class MakeRequestCommand(GeneratorCommand):
     signature = "make:request {name : The name of the form request} {--force : Overwrite if it exists}"
     description = "Create a new form request class"
     type = "Request"
-    folder = ("app", "Http", "Requests")
+    kind = "requests"
     suffix = "Request"
 
     def handle(this) -> int:
@@ -23,7 +25,7 @@ class MakeResourceCommand(GeneratorCommand):
     )
     description = "Create a new API resource"
     type = "Resource"
-    folder = ("app", "Http", "Resources")
+    kind = "resources"
     suffix = "Resource"
 
     def handle(this) -> int:
@@ -43,7 +45,7 @@ class MakePolicyCommand(GeneratorCommand):
     )
     description = "Create a new policy class"
     type = "Policy"
-    folder = ("app", "Policies")
+    kind = "policies"
     suffix = "Policy"
 
     def handle(this) -> int:
@@ -62,7 +64,7 @@ class MakeMiddlewareCommand(GeneratorCommand):
     signature = "make:middleware {name : The name of the middleware} {--force : Overwrite if it exists}"
     description = "Create a new middleware class"
     type = "Middleware"
-    folder = ("app", "Http", "Middleware")
+    kind = "middleware"
 
     def handle(this) -> int:
         return 0 if this.writeClass(this.qualifyClass(this.argument("name")), "middleware.stub", {}) else 1
@@ -76,7 +78,7 @@ class MakeCommandCommand(GeneratorCommand):
     )
     description = "Create a new console command"
     type = "Console command"
-    folder = ("app", "Console", "Commands")
+    kind = "commands"
     suffix = "Command"
 
     def handle(this) -> int:
@@ -96,14 +98,14 @@ class MakeViewCommand(GeneratorCommand):
     def handle(this) -> int:
         name = this.argument("name").strip()
         relativePath = name.replace(".", "/") + ".fang.html"
-        path = this.root() / "resources" / "views" / relativePath
+        path = this.kindPath("views") / relativePath
         if path.exists() and not this.option("force"):
-            this.error(f"View already exists: resources/views/{relativePath}")
+            this.error(f"View already exists: {this.relativePath(path)}")
             return 1
         path.parent.mkdir(parents=True, exist_ok=True)
         title = name.split(".")[-1].replace("_", " ").title()
         path.write_text(this.render("view.stub", {"title": title}), encoding="utf-8", newline="\n")
-        this.info(f"View [resources/views/{relativePath}] created successfully.")
+        this.info(f"View [{this.relativePath(path)}] created successfully.")
         return 0
 
 
@@ -111,7 +113,7 @@ class MakeSeederCommand(RequiresVenomorm, GeneratorCommand):
     signature = "make:seeder {name : The name of the seeder} {--force : Overwrite if it exists}"
     description = "Create a new seeder class"
     type = "Seeder"
-    folder = ("database", "seeders")
+    kind = "seeders"
     suffix = "Seeder"
 
     def handle(this) -> int:
@@ -129,15 +131,15 @@ class MakeComponentCommand(GeneratorCommand):
     def handle(this) -> int:
         name = this.argument("name").strip().replace("/", ".").removeprefix("components.")
         relativePath = name.replace(".", "/") + ".fang.html"
-        path = this.root() / "resources" / "views" / "components" / relativePath
+        path = this.kindPath("views", "components") / relativePath
         if path.exists() and not this.option("force"):
-            this.error(f"Component already exists: resources/views/components/{relativePath}")
+            this.error(f"Component already exists: {this.relativePath(path)}")
             return 1
         path.parent.mkdir(parents=True, exist_ok=True)
         className = name.replace(".", "-")
         path.write_text(this.render("component.stub", {"path": name.replace(".", "/"), "tag": name, "className": className}),
                         encoding="utf-8", newline="\n")
-        this.info(f"Component [resources/views/components/{relativePath}] created successfully.")
+        this.info(f"Component [{this.relativePath(path)}] created successfully.")
         this.comment(f"Use it as <x-{name}>...</x-{name}>")
         return 0
 
@@ -150,7 +152,7 @@ class MakeFactoryCommand(RequiresVenomorm, GeneratorCommand):
     )
     description = "Create a new model factory"
     type = "Factory"
-    folder = ("database", "factories")
+    kind = "factories"
     suffix = "Factory"
 
     def handle(this) -> int:
@@ -170,9 +172,11 @@ class MakeTestCommand(GeneratorCommand):
     suffix = "Test"
     exportClass = False
 
-    @property
-    def folder(this) -> tuple[str, ...]:  # type: ignore[override]
-        return ("tests", "Unit") if this.option("unit") else ("tests", "Feature")
+    kind = "tests"
+
+    def destination(this, className: str) -> Path:
+        folder = this.kindPath("tests", "Unit" if this.option("unit") else "Feature")
+        return folder.joinpath(*getattr(this, "subfolders", ())) / f"{className}.py"
 
     def handle(this) -> int:
         stub = "test.unit.stub" if this.option("unit") else "test.stub"

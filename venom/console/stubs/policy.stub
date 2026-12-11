@@ -1,5 +1,5 @@
 from venom import Policy, public
-from app.Models import User{{ modelImport }}
+from {{ modelsModule }} import User{{ modelImport }}
 
 
 class {{ class }}(Policy):

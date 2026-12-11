@@ -97,7 +97,7 @@ class EventCacheCommand(Command):
         application = projectApplication(fresh=True)
         _remove(application.getCachedEventsPath())
         application.boot()
-        found = discoveredListeners(application.path("app", "Listeners"))
+        found = discoveredListeners(application.pathFor("listeners"), application.moduleFor("listeners"))
         target = application.getCachedEventsPath()
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(found, indent=2), encoding="utf-8")

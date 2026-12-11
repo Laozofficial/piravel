@@ -141,6 +141,19 @@ class Application:
     def appPath(this, *parts: str) -> Path:
         return this.path("app", *parts)
 
+    def pathFor(this, kind: str, *parts: str) -> Path:
+        """Where this app keeps a kind of class ([tool.venom.paths] in pyproject.toml, Laravel's
+        folders by default): app.pathFor('models'), app.pathFor('views', 'home.fang.html')."""
+        from venom.support.paths import pathFor
+
+        return pathFor(kind, *parts, root=this.basePath)
+
+    def moduleFor(this, kind: str, *names: str) -> str:
+        """The dotted module of a kind of class: app.moduleFor('policies', 'PostPolicy')."""
+        from venom.support.paths import moduleFor
+
+        return moduleFor(kind, *names, root=this.basePath)
+
     def setLocale(this, locale: str) -> None:
         from venom.translation import Lang
 
@@ -195,7 +208,7 @@ class Application:
         this._configureEvents()
         this._configureCache()
         this._configureStorage()
-        setViewPaths([this.resourcePath("views")], this.storagePath("framework", "views"))
+        setViewPaths([this.pathFor("views")], this.storagePath("framework", "views"))
         this._configureSessions()
         this._configureAuth()
         this._configureValidation()

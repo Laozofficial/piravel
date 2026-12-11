@@ -80,8 +80,8 @@ def configurePassport() -> None:
 
 
 def defaultConfig(app: Any) -> dict[str, Any]:
-    hasUserModel = app.appPath("Models", "User.py").is_file()
-    provider = {"driver": "model", "model": "app.Models.User"} if hasUserModel else {"driver": "array", "users": []}
+    hasUserModel = app.pathFor("models", "User.py").is_file()
+    provider = {"driver": "model", "model": app.moduleFor("models", "User")} if hasUserModel else {"driver": "array", "users": []}
     return {
         "defaults": {"guard": "web", "passwords": "users"},
         "guards": {"web": {"driver": "session", "provider": "users"}},
@@ -100,14 +100,27 @@ def importModel(path: str) -> type:
         found = getattr(module, className, None)
     if found is None:
         raise ImportError(f"config/auth.py names the model {path}, but no class {className} was found. "
-                          f"Expected app/{path.split('.', 1)[-1].replace('.', '/')}.py to define it.")
+                          f"Expected {path.replace('.', '/')}.py to define it.")
     return found
 
 
+def _kindModule(kind: str) -> str:
+    """The app's module for a kind of class, or Laravel's when no project is around."""
+    from venom.support.paths import DEFAULT_PATHS, moduleFor
+    from venom.support.project import NotAProject
+
+    try:
+        return moduleFor(kind)
+    except NotAProject:
+        return DEFAULT_PATHS[kind].replace("/", ".")
+
+
 def guessPolicy(modelClass: type) -> type | None:
-    """app.Models.Post is checked by app.Policies.PostPolicy, as in Laravel."""
+    """app.Models.Post is checked by app.Policies.PostPolicy, as in Laravel. The policies folder
+    comes from [tool.venom.paths], so a moved folder is still found."""
     name = f"{modelClass.__name__}Policy"
-    for modulePath in (f"app.Policies.{name}", "app.Policies"):
+    policies = _kindModule("policies")
+    for modulePath in (f"{policies}.{name}", policies):
         try:
             module = importlib.import_module(modulePath)
         except ModuleNotFoundError:
@@ -148,7 +161,7 @@ class Auth(BaseAuth):
     def routes(cls, register: bool = True, reset: bool = True, verify: bool = False, logout: bool = True) -> None:
         from venom.routing import Route
 
-        controllers = "app.Http.Controllers.Auth"
+        controllers = _kindModule("controllers") + ".Auth"
         Route.get("/login", f"{controllers}.LoginController@showLoginForm").name("login").middleware("guest")
         Route.post("/login", f"{controllers}.LoginController@login").middleware("guest")
         if logout:

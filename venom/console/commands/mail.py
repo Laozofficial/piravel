@@ -20,7 +20,7 @@ class MakeMailCommand(GeneratorCommand):
     )
     description = "Create a new email class"
     type = "Mailable"
-    folder = ("app", "Mail")
+    kind = "mail"
 
     def handle(this) -> int:
         className = this.qualifyClass(this.argument("name"))
@@ -46,8 +46,8 @@ class MakeMailCommand(GeneratorCommand):
         return 0
 
     def _writeTemplate(this, name: str, kind: str) -> None:
-        relativePath = Path("resources", "views", *name.split(".")).with_suffix(".fang.html")
-        target = this.root() / relativePath
+        target = this.kindPath("views", *name.split(".")).with_suffix(".fang.html")
+        relativePath = target.relative_to(this.root())
         if target.exists() and not this.option("force"):
             this.comment(f"View already exists: {relativePath.as_posix()}")
             return
@@ -61,7 +61,7 @@ class MailPublishCommand(ProjectCommand):
     description = "Copy the Markdown mail components and theme into resources/views/vendor/mail"
 
     def handle(this) -> int:
-        destination = this.root() / "resources" / "views" / "vendor" / "mail"
+        destination = this.root() / this.folderOf("views") / "vendor" / "mail"
         copied = 0
         for source in sorted(RESOURCES.rglob("*")):
             if source.is_dir():
@@ -72,6 +72,6 @@ class MailPublishCommand(ProjectCommand):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
             copied += 1
-        this.info(f"Published {copied} file(s) to resources/views/vendor/mail.")
+        this.info(f"Published {copied} file(s) to {destination.relative_to(this.root()).as_posix()}.")
         this.comment("Point config/mail.py at them: 'markdown': {'theme': 'default', 'paths': ['resources/views/vendor/mail']}")
         return 0

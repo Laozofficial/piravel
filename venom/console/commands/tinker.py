@@ -34,13 +34,14 @@ def tinkerNamespace(app: Any) -> dict[str, Any]:
         offered = getattr(provider, "tinkerNames", None)
         if callable(offered):
             namespace.update(offered())
-    models = app.appPath("Models")
+    models = app.pathFor("models")
+    modelsModule = app.moduleFor("models")
     if models.is_dir():
         for file in sorted(models.glob("*.py")):
             if file.name.startswith("_"):
                 continue
             try:
-                module = importlib.import_module(f"app.Models.{file.stem}")
+                module = importlib.import_module(f"{modelsModule}.{file.stem}")
             except Exception:  # noqa: BLE001  (one broken model must not keep the prompt from opening)
                 continue
             for name, value in inspect.getmembers(module, inspect.isclass):
