@@ -1,8 +1,10 @@
 """Sleep, Benchmark, Fluent, Uri, Process and Concurrency."""
 
 import enum
+import operator
 import sys
 import time
+from functools import partial
 
 import pytest
 
@@ -250,7 +252,9 @@ def test_concurrency_runs_tasks_together_and_keeps_order():
 
 def test_concurrency_drivers_and_errors():
     assert Concurrency.driver('sync').run([lambda: 1, lambda: 2]) == [1, 2]
-    assert Concurrency.driver('process').run([double, double]) == [42, 42]
+    # A function from the standard library: another test may reload this module, and the
+    # process driver can only send a function that its module still owns.
+    assert Concurrency.driver('process').run([partial(operator.mul, 21, 2), partial(operator.mul, 21, 2)]) == [42, 42]
     with pytest.raises(TypeError, match='top of a module'):
         Concurrency.driver('process').run([lambda: 1])
     with pytest.raises(ValueError, match='Unsupported concurrency driver'):
