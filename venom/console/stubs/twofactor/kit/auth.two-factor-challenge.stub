@@ -1,0 +1,27 @@
+@extends('layouts.guest')
+
+@section('title', 'Two-factor code')
+
+@section('content')
+    <p class="mb-5 text-sm text-gray-600">Open your authenticator app and type the six-digit code for this account.</p>
+
+    <form method="post" action="{{ route('two-factor.login') }}" class="space-y-5">
+        @csrf
+
+        <div>
+            <x-input-label for="code" value="Code" />
+            <x-text-input id="code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus />
+            <x-input-error field="code" />
+        </div>
+
+        <div>
+            <x-input-label for="recovery_code" value="Or a recovery code" />
+            <x-text-input id="recovery_code" type="text" name="recovery_code" autocomplete="off" />
+            <x-input-error field="recovery_code" />
+        </div>
+
+        <div class="flex justify-end">
+            <x-primary-button>Log in</x-primary-button>
+        </div>
+    </form>
+@endsection

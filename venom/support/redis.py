@@ -202,4 +202,193 @@ def redisConnection(name: str | None = None) -> RedisClient:
     return RedisClient.fromConfig(settings)
 
 
-__all__ = ["RedisClient", "RedisError", "redisConnection"]
+# The Redis facade -------------------------------------------------------------------------------------
+#
+#     Redis.set('name', 'Ada')
+#     Redis.get('name')                          # 'Ada'
+#     Redis.lrange('names', 0, -1)               # any Redis command, by its name
+#     Redis.command('lrange', ['names', 0, -1])
+#     Redis.connection('cache').incr('visits')
+#     Redis.pipeline(lambda pipe: [pipe.set('a', 1), pipe.incr('a')])
+#     Redis.transaction(lambda redis: [redis.incr('visits'), redis.incr('total')])
+#     Redis.publish('orders', 'shipped')
+#     Redis.subscribe(['orders'], lambda message, channel: print(message))
+
+def _decodeReply(reply: Any) -> Any:
+    """Redis answers in bytes. The facade hands back text, and keeps bytes that are not text."""
+    if isinstance(reply, bytes):
+        try:
+            return reply.decode("utf-8")
+        except UnicodeDecodeError:
+            return reply
+    if isinstance(reply, list):
+        return [_decodeReply(item) for item in reply]
+    return reply
+
+
+def _commandParts(name: str, arguments: Any) -> list[Any]:
+    """'incrBy' with (key, 5) becomes ['INCRBY', key, 5]; 'del_' is DEL, 'config_get' is CONFIG GET."""
+    words = name.rstrip("_").replace("_", " ").upper().split()
+    if words == ["DELETE"]:
+        words = ["DEL"]
+    flattened: list[Any] = []
+    for argument in arguments:
+        if isinstance(argument, (list, tuple)):
+            flattened.extend(argument)
+        elif isinstance(argument, dict):
+            for key, value in argument.items():
+                flattened.extend([key, value])
+        elif isinstance(argument, bool):
+            flattened.append(int(argument))
+        else:
+            flattened.append(argument)
+    return words + flattened
+
+
+class RedisCommandBuffer:
+    """What the callback of pipeline() and transaction() receives: commands are kept, not sent."""
+
+    def __init__(this) -> None:
+        this.commands: list[list[Any]] = []
+
+    def command(this, method: str, parameters: Any = ()) -> "RedisCommandBuffer":
+        this.commands.append(_commandParts(method, list(parameters)))
+        return this
+
+    def __getattr__(this, name: str) -> Any:
+        if name.startswith("__"):
+            raise AttributeError(name)
+
+        def queue(*arguments: Any) -> "RedisCommandBuffer":
+            this.commands.append(_commandParts(name, arguments))
+            return this
+
+        return queue
+
+
+class RedisConnection:
+    """One Redis connection of the facade. Any Redis command is a method: connection.zadd(...)."""
+
+    def __init__(this, client: RedisClient, name: str = "default") -> None:
+        this._client = client
+        this._name = name
+
+    def client(this) -> RedisClient:
+        """The low-level client, which answers in bytes."""
+        return this._client
+
+    def getName(this) -> str:
+        return this._name
+
+    def command(this, method: str, parameters: Any = ()) -> Any:
+        return _decodeReply(this._client.command(*_commandParts(method, list(parameters))))
+
+    def __getattr__(this, name: str) -> Any:
+        if name.startswith("__"):
+            raise AttributeError(name)
+
+        def run(*arguments: Any) -> Any:
+            return _decodeReply(this._client.command(*_commandParts(name, arguments)))
+
+        return run
+
+    def pipeline(this, callback: Any) -> list[Any]:
+        """Send many commands in one trip to the server and get all the answers back."""
+        buffer = RedisCommandBuffer()
+        callback(buffer)
+        if not buffer.commands:
+            return []
+        return _decodeReply(this._client.pipeline(buffer.commands))
+
+    def transaction(this, callback: Any) -> list[Any]:
+        """MULTI ... EXEC: the commands run together, with no other client's command in between."""
+        buffer = RedisCommandBuffer()
+        callback(buffer)
+        if not buffer.commands:
+            return []
+        replies = this._client.pipeline([["MULTI"], *buffer.commands, ["EXEC"]])
+        return _decodeReply(replies[-1]) or []
+
+    def subscribe(this, channels: Any, callback: Any) -> None:
+        """Listen on channels until the callback returns False. This blocks: run it in a command
+        or a worker, not in a web request. The callback receives (message, channel)."""
+        this._listen("SUBSCRIBE", channels, callback)
+
+    def psubscribe(this, patterns: Any, callback: Any) -> None:
+        """Like subscribe, for patterns such as 'orders.*'."""
+        this._listen("PSUBSCRIBE", patterns, callback)
+
+    def _listen(this, verb: str, channels: Any, callback: Any) -> None:
+        names = [channels] if isinstance(channels, str) else list(channels)
+        source = this._client
+        # A subscribed connection can do nothing else, so listening gets a connection of its own
+        listener = RedisClient(host=source.host, port=source.port, password=source.password,
+                               database=source.database, username=source.username, timeout=source.timeout)
+        listener.connect()
+        assert listener._socket is not None
+        listener._socket.settimeout(None)
+        try:
+            listener._send([verb, *names])
+            while True:
+                reply = listener._read()
+                if not isinstance(reply, list) or not reply:
+                    continue
+                kind = _decodeReply(reply[0])
+                if kind == "message":
+                    carryOn = callback(_decodeReply(reply[2]), _decodeReply(reply[1]))
+                elif kind == "pmessage":
+                    carryOn = callback(_decodeReply(reply[3]), _decodeReply(reply[2]))
+                else:
+                    continue
+                if carryOn is False:
+                    return
+        finally:
+            listener.close()
+
+
+class RedisManager:
+    """The object behind `Redis`. Connections are named in config/database.py under `redis`."""
+
+    def __init__(this) -> None:
+        this._connections: dict[str, RedisConnection] = {}
+
+    def connection(this, name: str | None = None) -> RedisConnection:
+        key = name or "default"
+        if key not in this._connections:
+            this._connections[key] = RedisConnection(redisConnection(name), key)
+        return this._connections[key]
+
+    def purge(this, name: str | None = None) -> None:
+        """Close a connection; the next use opens a fresh one."""
+        connection = this._connections.pop(name or "default", None)
+        if connection is not None:
+            connection.client().close()
+
+    def flushConnections(this) -> None:
+        for name in list(this._connections):
+            this.purge(name)
+
+    def command(this, method: str, parameters: Any = ()) -> Any:
+        return this.connection().command(method, parameters)
+
+    def pipeline(this, callback: Any) -> list[Any]:
+        return this.connection().pipeline(callback)
+
+    def transaction(this, callback: Any) -> list[Any]:
+        return this.connection().transaction(callback)
+
+    def subscribe(this, channels: Any, callback: Any) -> None:
+        this.connection().subscribe(channels, callback)
+
+    def psubscribe(this, patterns: Any, callback: Any) -> None:
+        this.connection().psubscribe(patterns, callback)
+
+    def __getattr__(this, name: str) -> Any:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return getattr(this.connection(), name)
+
+
+Redis = RedisManager()
+
+__all__ = ["Redis", "RedisClient", "RedisConnection", "RedisError", "RedisManager", "redisConnection"]

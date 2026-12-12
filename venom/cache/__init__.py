@@ -21,7 +21,18 @@ import hashlib
 from pathlib import Path
 from typing import Any, Callable
 
-from venom.cache.stores import ArrayStore, DatabaseStore, FileStore, Lock, LockTimeoutException, NullStore, RedisStore, Store
+from venom.cache.stores import (
+    ArrayStore,
+    DatabaseStore,
+    DynamoDbStore,
+    FileStore,
+    Lock,
+    LockTimeoutException,
+    MemcachedStore,
+    NullStore,
+    RedisStore,
+    Store,
+)
 
 
 def secondsFrom(ttl: Any) -> int | None:
@@ -305,6 +316,10 @@ class CacheManager:
             return DatabaseStore({**settings, "prefix": settings.get("prefix") or this.config.get("prefix") or ""}, this.connectionResolver)
         if driver == "redis":
             return RedisStore({**settings, "prefix": settings.get("prefix") or this.config.get("prefix") or ""})
+        if driver == "memcached":
+            return MemcachedStore({**settings, "prefix": settings.get("prefix") or this.config.get("prefix") or ""})
+        if driver == "dynamodb":
+            return DynamoDbStore({**settings, "prefix": settings.get("prefix") or this.config.get("prefix") or ""})
         if driver == "null":
             return NullStore(settings)
         raise ValueError(f"Unsupported cache driver [{driver}]. Register it with Cache.extend('{driver}', factory).")

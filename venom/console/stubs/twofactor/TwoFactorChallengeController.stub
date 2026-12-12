@@ -1,0 +1,23 @@
+from venom import TwoFactor, ctx, public, redirect, view
+from {{ controllersModule }}.Controller import Controller
+
+
+class TwoFactorChallengeController(Controller):
+    """The second step of login: a code from the authenticator app, or a recovery code."""
+
+    redirectTo = '{{ home }}'
+
+    @public
+    def show(this, request: ctx.Request):
+        if TwoFactor.challengedUser(request) is None:
+            return redirect('/login')
+        return view('auth.two-factor-challenge')
+
+    @public
+    def store(this, request: ctx.Request):
+        if TwoFactor.challengedUser(request) is None:
+            return redirect('/login')
+        if TwoFactor.attempt(request, code=request.input('code'), recoveryCode=request.input('recovery_code')):
+            return redirect().intended(this.redirectTo)
+        field = 'recovery_code' if request.filled('recovery_code') else 'code'
+        return redirect().back().withErrors({field: 'That code is not valid.'})
