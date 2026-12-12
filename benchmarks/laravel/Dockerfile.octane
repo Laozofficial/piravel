@@ -1,0 +1,13 @@
+# Laravel on Octane with Swoole: the app stays in memory between requests
+FROM phpswoole/swoole:php8.3
+RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libicu-dev unzip git \
+ && docker-php-ext-install pdo_pgsql pcntl intl opcache && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+RUN find /app -mindepth 1 -delete; composer create-project laravel/laravel . --no-interaction --prefer-dist
+RUN composer require laravel/octane --no-interaction && php artisan octane:install --server=swoole --no-interaction
+COPY overlay/ /app/
+RUN php artisan key:generate --force && composer install --no-dev --optimize-autoloader --no-interaction
+COPY opcache.ini /usr/local/etc/php/conf.d/bench-opcache.ini
+ENV WEB_CONCURRENCY=4
+EXPOSE 8000
+CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php artisan optimize && exec php artisan octane:swoole --host=0.0.0.0 --port=8000 --workers=${WEB_CONCURRENCY} --max-requests=0"]

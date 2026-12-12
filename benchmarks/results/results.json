@@ -1,0 +1,260 @@
+{
+  "measured_at": "2026-12-12",
+  "settings": {
+    "rounds": 3,
+    "seconds": 15,
+    "warmup_seconds": 5,
+    "connections": 64,
+    "cpus_per_app": 2,
+    "memory_per_app": "1 GB",
+    "postgres_max_connections": 300
+  },
+  "versions": {
+    "python": "3.13.18",
+    "venom": "0.0.15",
+    "venom_orm": "0.0.7",
+    "uvicorn": "0.56.0",
+    "php": "8.3.37",
+    "laravel": "13.46.0",
+    "swoole": "6.3.2-dev",
+    "postgres": "16.13",
+    "docker": "27.5.1"
+  },
+  "stacks": [
+    {
+      "key": "venom",
+      "label": "Venom (uvicorn, 4 workers)",
+      "memory_after_load": "281MiB"
+    },
+    {
+      "key": "laravel-octane",
+      "label": "Laravel Octane (Swoole, 4 workers)",
+      "memory_after_load": "216.6MiB"
+    },
+    {
+      "key": "laravel-fpm",
+      "label": "Laravel (nginx + PHP-FPM, 16 workers)",
+      "memory_after_load": "100.7MiB"
+    }
+  ],
+  "scenarios": [
+    {
+      "key": "plaintext",
+      "path": "/api/plaintext",
+      "label": "Plain text",
+      "detail": "A controller returns a string."
+    },
+    {
+      "key": "json",
+      "path": "/api/json",
+      "label": "JSON",
+      "detail": "A controller returns a small JSON object."
+    },
+    {
+      "key": "db",
+      "path": "/api/db",
+      "label": "One row",
+      "detail": "One user found by a random id through the ORM, returned as JSON."
+    },
+    {
+      "key": "users",
+      "path": "/api/users",
+      "label": "Twenty rows",
+      "detail": "Twenty users through the ORM, returned as JSON."
+    },
+    {
+      "key": "page",
+      "path": "/page",
+      "label": "HTML page",
+      "detail": "Twenty users rendered in a template that extends a layout."
+    }
+  ],
+  "results": {
+    "venom": {
+      "plaintext": {
+        "requests_per_second": 1802,
+        "latency_p50_ms": 22.75,
+        "latency_p99_ms": 91.82,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          1603,
+          1802,
+          2112
+        ]
+      },
+      "json": {
+        "requests_per_second": 1948,
+        "latency_p50_ms": 22.3,
+        "latency_p99_ms": 99.34,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          1753,
+          2142,
+          1948
+        ]
+      },
+      "db": {
+        "requests_per_second": 645,
+        "latency_p50_ms": 96.26,
+        "latency_p99_ms": 262.96,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          536,
+          645,
+          701
+        ]
+      },
+      "users": {
+        "requests_per_second": 387,
+        "latency_p50_ms": 175.21,
+        "latency_p99_ms": 314.74,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          389,
+          367,
+          387
+        ]
+      },
+      "page": {
+        "requests_per_second": 148,
+        "latency_p50_ms": 269.89,
+        "latency_p99_ms": 783.86,
+        "failed_responses": 0,
+        "socket_errors": 14,
+        "rounds": [
+          148,
+          148,
+          146
+        ]
+      }
+    },
+    "laravel-octane": {
+      "plaintext": {
+        "requests_per_second": 928,
+        "latency_p50_ms": 82.71,
+        "latency_p99_ms": 106.91,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          594,
+          928,
+          949
+        ]
+      },
+      "json": {
+        "requests_per_second": 914,
+        "latency_p50_ms": 83.25,
+        "latency_p99_ms": 109.65,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          753,
+          917,
+          914
+        ]
+      },
+      "db": {
+        "requests_per_second": 497,
+        "latency_p50_ms": 116.89,
+        "latency_p99_ms": 195.11,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          446,
+          497,
+          517
+        ]
+      },
+      "users": {
+        "requests_per_second": 283,
+        "latency_p50_ms": 208.9,
+        "latency_p99_ms": 376.57,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          229,
+          290,
+          283
+        ]
+      },
+      "page": {
+        "requests_per_second": 219,
+        "latency_p50_ms": 262.48,
+        "latency_p99_ms": 600.8,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          229,
+          219,
+          194
+        ]
+      }
+    },
+    "laravel-fpm": {
+      "plaintext": {
+        "requests_per_second": 429,
+        "latency_p50_ms": 112.04,
+        "latency_p99_ms": 303.47,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          343,
+          429,
+          442
+        ]
+      },
+      "json": {
+        "requests_per_second": 403,
+        "latency_p50_ms": 183.63,
+        "latency_p99_ms": 296.71,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          398,
+          434,
+          403
+        ]
+      },
+      "db": {
+        "requests_per_second": 95,
+        "latency_p50_ms": 612.6,
+        "latency_p99_ms": 1060.0,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          95,
+          100,
+          94
+        ]
+      },
+      "users": {
+        "requests_per_second": 83,
+        "latency_p50_ms": 708.72,
+        "latency_p99_ms": 1320.0,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          78,
+          84,
+          83
+        ]
+      },
+      "page": {
+        "requests_per_second": 78,
+        "latency_p50_ms": 785.45,
+        "latency_p99_ms": 1360.0,
+        "failed_responses": 0,
+        "socket_errors": 0,
+        "rounds": [
+          67,
+          82,
+          78
+        ]
+      }
+    }
+  }
+}

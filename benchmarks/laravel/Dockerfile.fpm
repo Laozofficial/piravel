@@ -1,0 +1,16 @@
+# Laravel the classic way: nginx in front of PHP-FPM, with OPcache on
+FROM serversideup/php:8.3-fpm-nginx
+USER root
+RUN install-php-extensions pdo_pgsql intl opcache
+WORKDIR /var/www/html
+RUN find /var/www/html -mindepth 1 -delete && composer create-project laravel/laravel . --no-interaction --prefer-dist
+COPY overlay/ /var/www/html/
+RUN php artisan key:generate --force && composer install --no-dev --optimize-autoloader --no-interaction && chown -R www-data:www-data /var/www/html
+COPY --chmod=755 seed.sh /etc/entrypoint.d/60-seed.sh
+ENV PHP_OPCACHE_ENABLE=1
+ENV PHP_FPM_PM_CONTROL=static
+ENV PHP_FPM_PM_MAX_CHILDREN=16
+ENV AUTORUN_ENABLED=true
+ENV AUTORUN_LARAVEL_MIGRATION=true
+USER www-data
+EXPOSE 8080

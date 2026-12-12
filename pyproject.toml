@@ -125,6 +125,9 @@ Homepage = "https://github.com/Laozofficial/venom"
 [tool.hatch.build.targets.wheel]
 packages = ["venom"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["/benchmarks", "/.github"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"

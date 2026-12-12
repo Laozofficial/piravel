@@ -1,0 +1,39 @@
+name: venom-bench
+
+# Every app gets the same two CPUs and 1 GB of memory, and talks to the same PostgreSQL server.
+x-limits: &limits
+  cpus: 2
+  mem_limit: 1g
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    # Venom keeps one connection per worker thread (4 workers x 40 threads), which is more than
+    # PostgreSQL's default of 100. The limit is raised for every app alike.
+    command: postgres -c max_connections=300
+    environment:
+      POSTGRES_PASSWORD: bench
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  venom:
+    build: ./venom-app
+    <<: *limits
+    depends_on: {postgres: {condition: service_healthy}}
+    ports: ["127.0.0.1:8101:8000"]
+
+  laravel-octane:
+    build: {context: ./laravel, dockerfile: Dockerfile.octane}
+    <<: *limits
+    depends_on: {postgres: {condition: service_healthy}}
+    ports: ["127.0.0.1:8102:8000"]
+
+  laravel-fpm:
+    build: {context: ./laravel, dockerfile: Dockerfile.fpm}
+    <<: *limits
+    depends_on: {postgres: {condition: service_healthy}}
+    ports: ["127.0.0.1:8103:8080"]
