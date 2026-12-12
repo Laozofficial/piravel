@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "venom-framework"
-version = "0.0.15"
+version = "0.0.16"
 description = "Laravel for people who have never written Python."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -35,6 +35,7 @@ mysql = ["venom-orm[mysql]>=0.0.7,<0.1"]
 mariadb = ["venom-orm[mariadb]>=0.0.7,<0.1"]
 pgsql = ["venom-orm[pgsql]>=0.0.7,<0.1"]
 postgres = ["venom-orm[pgsql]>=0.0.7,<0.1"]
+sqlsrv = ["venom-orm[sqlsrv]>=0.0.8,<0.1"]
 all = ["venom-orm[all]>=0.0.7,<0.1"]
 # Optional drivers, loaded only when configured: the SQS queue and the SFTP disk.
 sqs = ["boto3>=1.26"]

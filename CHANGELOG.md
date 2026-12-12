@@ -11,6 +11,23 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.16] - 2026-12-12
+
+### Added
+
+- Two-factor authentication. `venom install:two-factor` writes the controllers, views, migration and routes; the `TwoFactorAuthenticatable` mixin gives the user model `enableTwoFactorAuthentication()`, `confirmTwoFactorAuthentication()`, `recoveryCodes()` and the rest; `TwoFactor.required()`, `TwoFactor.challenge()` and `TwoFactor.attempt()` add the code step to login. Codes follow the TOTP standard, work once, and the secret and recovery codes are stored encrypted. The `two-factor` extra installs the QR code drawer.
+- Password confirmation: the `password.confirm` middleware, `Auth.confirmPasswordRoutes()`, `markPasswordConfirmed()` and the `auth.password_timeout` setting.
+- `Process`: run other programs with `run`, `start`, `pool`, `concurrently` and `pipe`; options `path`, `timeout`, `forever`, `env`, `input` and `quietly`; `Process.fake()` and assertions for tests.
+- `Concurrency.run()` and `Concurrency.defer()` with `thread`, `process` and `sync` drivers.
+- `Sleep`, `Benchmark`, `Fluent` (and the `fluent()` helper) and `Uri`.
+- The `Redis` object: any Redis command as a method, `connection()`, `pipeline()`, `transaction()`, `subscribe()` and `psubscribe()`.
+- The `memcached` cache store, on a built-in client with nothing to install, and the `dynamodb` cache store (the `dynamodb` extra installs boto3).
+- The `sqlsrv` extra, which installs VenomORM's SQL Server driver.
+
+### Changed
+
+- The login controller `make:auth` writes checks `TwoFactor.required()` first. An app without two-factor authentication behaves as before.
+
 ## [0.0.15] - 2026-12-11
 
 ### Added
