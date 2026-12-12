@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.backup
+*.sqlite
+storage/app/*
+!storage/app/public/
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+!**/.gitkeep
+node_modules/
+public/build/
+public/hot

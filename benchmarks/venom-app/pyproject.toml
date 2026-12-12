@@ -1,0 +1,24 @@
+[project]
+name = "venom-app"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["venom-framework>=0.0.15,<0.1", "venom-orm[pgsql]>=0.0.7,<0.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["*Test.py", "test_*.py"]
+
+# Where `venom make:*` writes each kind of class, and where Venom finds it again.
+# Every folder below is the default; uncomment a line and change it to move that kind.
+[tool.venom.paths]
+# models = "app/Models"
+# controllers = "app/Http/Controllers"
+# policies = "app/Policies"
+# migrations = "database/migrations"
+# seeders = "database/seeders"
+# factories = "database/factories"
+# views = "resources/views"
+# Every kind: https://venom.twelveai.app/docs/0.x/structure#moving-folders
